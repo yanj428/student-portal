@@ -7,7 +7,7 @@ const { csHoursLimiter } = require('../middleware/rateLimit');
 const { fullName } = require('../utils/studentName');
 const { validateOptionalUrl, normalizeUrl } = require('../utils/validateUrl');
 const { SDG_NAMES, sdgBadges, allSdgs } = require('../utils/sdgs');
-const { gradeNumber, logsServiceHours, isCsCoordinator, targetsFrom, totals, schoolToday, schoolYearStart } = require('../utils/csHours');
+const { gradeNumber, logsServiceHours, isCsCoordinator, targetsFrom, totals, schoolToday, schoolYearStart, entryGrade, initialsOf, gradeTotals } = require('../utils/csHours');
 const { receiveEvidence, saveEvidence, syncAttachedEvidence, findEvidence, fileFor } = require('../csEvidence');
 
 const router = express.Router();
@@ -155,7 +155,7 @@ function readReport(body, studentId) {
 
 // The full report as the student or coordinator sees it. The coordinator's
 // note is only shown to the student once there is a decision to explain.
-function reportView(entry, { forStudent }) {
+function reportView(entry, { forStudent, currentGrade }) {
   const clubs = new Map(communityServiceClubs().map((c) => [c.id, c]));
   const club = entry.clubId ? clubs.get(entry.clubId) : null;
   const evidence = (entry.evidence || []).flatMap((ref) => {
@@ -185,7 +185,11 @@ function reportView(entry, { forStudent }) {
     hours: entry.hours,
     advisorName: entry.advisorName,
     advisorContact: entry.advisorContact || '',
+    // Hours the coordinator recorded without a project report have nothing to open.
+    hasReport: !!(entry.need || entry.actionSummary || entry.reflection),
     status: entry.status,
+    grade: currentGrade ? entryGrade(entry, currentGrade) : null,
+    approvedBy: entry.status === 'approved' ? entry.approvedBy || initialsOf(entry.reviewedBy) : '',
     // A decision the student has not seen yet (cleared when they open Community Service).
     isNew: forStudent && entry.status !== 'pending' && entry.studentSeen === false,
     note: forStudent && entry.status === 'pending' ? '' : entry.note || '',
@@ -257,7 +261,7 @@ router.get('/api/cs-hours', requireHourLogger, (req, res) => {
   const all = db.readCsHours();
   const entries = all.filter((e) => e.studentId === req.student.id);
   entries.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
-  const views = entries.map((e) => reportView(e, { forStudent: true }));
+  const views = entries.map((e) => reportView(e, { forStudent: true, currentGrade: req.student.grade }));
   if (req.query.seen === '1' && entries.some((e) => e.studentSeen === false)) {
     entries.forEach((e) => { e.studentSeen = true; });
     db.writeCsHours(all);
@@ -265,6 +269,7 @@ router.get('/api/cs-hours', requireHourLogger, (req, res) => {
   res.json({
     entries: views,
     totals: totals(entries),
+    gradeTotals: gradeTotals(entries, req.student.grade),
     targets: readTargets(),
     today: schoolToday(),
   });

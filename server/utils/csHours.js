@@ -50,6 +50,45 @@ function schoolYearStart(today = schoolToday()) {
   return `${month >= 8 ? year : year - 1}-08-01`;
 }
 
+// The school year a date falls in, named by the year it starts (Aug 2026 to
+// Jun 2027 is 2026).
+function schoolYearOf(date) {
+  const [year, month] = date.split('-').map(Number);
+  return month >= 8 ? year : year - 1;
+}
+
+// Reports do not store a grade, so the grade a project was done in is worked
+// out from the student's grade now and how many school years ago it happened.
+function gradeAtDate(currentGrade, date, today = schoolToday()) {
+  const now = gradeNumber(currentGrade);
+  if (now === null) return null;
+  const grade = now - (schoolYearOf(today) - schoolYearOf(date));
+  return Math.min(12, Math.max(9, grade));
+}
+
+// "Gia M. Mee" becomes "GMM".
+function initialsOf(name) {
+  return String(name || '').split(/\s+/).filter(Boolean).map((w) => w[0].toUpperCase()).join('');
+}
+
+// Imported hours carry the grade written in the school's sheet; a report
+// filled in on the site gets it from its date.
+function entryGrade(entry, currentGrade, today = schoolToday()) {
+  if (entry.grade) return entry.grade;
+  return entry.date ? gradeAtDate(currentGrade, entry.date, today) : null;
+}
+
+// Approved hours per grade (9 to 12), for the Running totals card.
+function gradeTotals(entries, currentGrade, today = schoolToday()) {
+  const byGrade = { 9: 0, 10: 0, 11: 0, 12: 0 };
+  entries.filter((e) => e.status === 'approved').forEach((e) => {
+    const grade = entryGrade(e, currentGrade, today);
+    if (grade) byGrade[grade] += e.hours;
+  });
+  Object.keys(byGrade).forEach((g) => { byGrade[g] = Math.round(byGrade[g] * 100) / 100; });
+  return byGrade;
+}
+
 // Totals of one student's entries. Hours are kept to quarter hours, so
 // rounding to two places only removes floating point noise.
 function totals(entries, yearStart = schoolYearStart()) {
@@ -86,4 +125,8 @@ module.exports = {
   schoolToday,
   schoolYearStart,
   totals,
+  gradeAtDate,
+  entryGrade,
+  initialsOf,
+  gradeTotals,
 };

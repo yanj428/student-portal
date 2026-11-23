@@ -43,6 +43,7 @@ document.querySelector('.main').addEventListener('input', (e) => {
 });
 
 function reportToggle(entry) {
+  if (!entry.hasReport) return '';
   const open = shOpenReports.has(entry.id);
   return `<button type="button" class="hrs-link sh-read" data-report="${escapeHtml(entry.id)}" aria-expanded="${open}">${open ? 'Hide full report' : 'Read full report'}</button>
     ${open ? reportDetailsHtml(entry) : ''}`;

@@ -375,3 +375,14 @@ test('the home page shows service hours only to Grades 9 to 12, and it can be sw
   assert.deepEqual(validateWidgetSettings('service', { showHours: false }, null).settings, { count: 3, showDescription: true, showHours: false });
   assert.ok(validateWidgetSettings('service', { showHours: 'no' }, null).error);
 });
+
+test('an admin signed in on the student site can review hours without the coordinator flag', async () => {
+  const bcrypt = require('bcryptjs');
+  db.createAdmin({ username: 'boss@kpis.ac.th', passwordHash: bcrypt.hashSync('adminpass-123', 10), role: 'owner' });
+  const agent = request.agent(app);
+  assert.equal((await agent.post('/api/login').send({ email: 'boss@kpis.ac.th', password: 'adminpass-123' })).status, 200);
+  assert.equal((await agent.get('/api/cs-hours/review')).status, 200);
+  assert.equal((await agent.get('/service-hours')).status, 200);
+  const staff = await signedIn('plain.staff@kpis.ac.th', 'Staff', 'Plain');
+  assert.equal((await staff.agent.get('/api/cs-hours/review')).status, 403);
+});

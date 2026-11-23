@@ -4,6 +4,7 @@
 //   npm run import:hours -- "path/to/workbook.xlsx"            (dry run: changes nothing)
 //   npm run import:hours -- "path/to/workbook.xlsx" --apply    (writes to the database)
 //   --date-fix "8-Aug-0205=2025-08-08"                          (repeatable: a date typed wrongly in the sheet)
+//   --id-fix 241920=20241920                                    (repeatable: an ID typed wrongly on a tab)
 //
 // A tab belongs to the account <ID number>@kpis.ac.th (the ID is on the tab).
 // Tabs with no matching account are listed and skipped. Running it again is
@@ -111,9 +112,11 @@ function readTab(sheet, fixes) {
 // ---- Main ----
 
 const args = process.argv.slice(2);
-const file = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--date-fix');
+const file = args.find((a, i) => !a.startsWith('--') && !['--date-fix', '--id-fix'].includes(args[i - 1]));
 const apply = args.includes('--apply');
-const fixes = new Map(args.flatMap((a, i) => (args[i - 1] === '--date-fix' ? [a.split('=')] : [])));
+const optionPairs = (flag) => new Map(args.flatMap((a, i) => (args[i - 1] === flag ? [a.split('=')] : [])));
+const fixes = optionPairs('--date-fix');
+const idFixes = optionPairs('--id-fix');
 if (!file) {
   console.error('Usage: npm run import:hours -- <workbook.xlsx> [--apply] [--date-fix "8-Aug-0205=2025-08-08"]');
   process.exit(1);
@@ -130,10 +133,11 @@ const added = [];
 let skippedTabs = 0;
 
 tabs.forEach((tab) => {
-  const student = db.findByEmail(`${tab.id}${SCHOOL_DOMAIN}`);
+  const accountId = idFixes.get(tab.id) || tab.id;
+  const student = db.findByEmail(`${accountId}${SCHOOL_DOMAIN}`);
   if (!student) {
     skippedTabs += 1;
-    console.log(`- ${tab.sheet}: no account for ${tab.id}${SCHOOL_DOMAIN}, skipped (${tab.activities.length} activities)`);
+    console.log(`- ${tab.sheet}: no account for ${accountId}${SCHOOL_DOMAIN}, skipped (${tab.activities.length} activities)`);
     return;
   }
   const fresh = tab.activities.filter((a) => !already.has(`${tab.id}:${a.row}`));

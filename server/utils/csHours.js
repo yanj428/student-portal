@@ -20,9 +20,12 @@ function logsServiceHours(grade) {
 
 // The coordinator flag only counts on a teacher or staff account, so an
 // account whose grade is later changed to a student grade loses review access
-// without anyone having to remember to switch the flag off.
+// without anyone having to remember to switch the flag off. An admin's own
+// account (its email is the admin username) reviews hours without the flag.
+// db is required here, not at the top, because db.js loads this file.
 function isCsCoordinator(student) {
-  return !!(student && student.csCoordinator && isStaffRole(student.grade));
+  if (!student || !isStaffRole(student.grade)) return false;
+  return !!student.csCoordinator || !!require('../db').findAdminByUsername(student.email);
 }
 
 // The school's rule: 100 approved hours over Grades 9-12 to graduate, with 25

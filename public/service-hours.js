@@ -60,7 +60,8 @@ root.addEventListener('input', (e) => {
 function reportToggle(entry) {
   if (!entry.hasReport) return '';
   const open = shOpenReports.has(entry.id);
-  return `<button type="button" class="hrs-link sh-read" data-report="${escapeHtml(entry.id)}" aria-expanded="${open}">${open ? 'Hide full report' : 'Read full report'}</button>
+  return `<div class="sh-report-links"><button type="button" class="hrs-link sh-read" data-report="${escapeHtml(entry.id)}" aria-expanded="${open}">${open ? 'Hide full report' : 'Read full report'}</button>
+    ${CAN_DECIDE ? `<a class="hrs-link sh-sign" href="/report-to-sign?id=${encodeURIComponent(entry.id)}&amp;print=1" target="_blank" rel="noopener">Download to sign</a>` : ''}</div>
     ${open ? reportDetailsHtml(entry) : ''}`;
 }
 

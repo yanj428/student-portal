@@ -309,6 +309,7 @@ a.hrs-link:hover { text-decoration: underline; }
 .rp-tasks td:last-child { text-align: right; white-space: nowrap; padding-right: 0; }
 .rp-tasks-total td { font-weight: 700; border-bottom: 0; }
 .sh-read { align-self: flex-start; }
+.sh-report-links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .sh-entry-report { flex-basis: 100%; }
 
 /* ---- The Project Report form ---- */

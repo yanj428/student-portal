@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <%# The browser offers the title as the PDF's file name. %>
+  <title>Community Service Report - <%= owner.name %> - <%= report.title %></title>
+  <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="stylesheet" href="report-to-sign.css" />
+</head>
+<body>
+<%
+  const word = (n) => `${n} ${n === 1 ? 'hour' : 'hours'}`;
+  const photos = (section) => report.evidence.filter((f) => f.section === section && f.mimetype.startsWith('image/'));
+  const files = (section) => report.evidence.filter((f) => f.section === section && !f.mimetype.startsWith('image/'));
+%>
+  <div class="bar">
+    <a href="/service-hours">Back to Service Hours</a>
+    <button type="button" id="print-btn">Save as PDF or print</button>
+  </div>
+  <main class="paper">
+    <header class="head">
+      <img src="assets/kpis-logo.png" alt="" />
+      <div><h1>Community Service Project Report</h1><p>KPIS International School</p></div>
+      <div class="status status-<%= report.status %>">
+        <b><%= statusLabel %>: <%= word(report.hours) %></b>
+        <% if (report.status !== 'pending' && reviewedOn) { %>by <%= reviewer %><br /><%= reviewedOn %><% } %>
+      </div>
+    </header>
+
+    <table class="facts">
+      <tr>
+        <td><span>Student</span><b><%= owner.name %></b></td>
+        <td><span>Email</span><b><%= owner.email %></b></td>
+        <td><span>Grade when done</span><b><%= report.grade ? `Grade ${report.grade}` : '-' %></b></td>
+      </tr>
+      <tr>
+        <td><span>Project title</span><b><%= report.title %></b></td>
+        <td><span>Club or organization</span><b><%= report.clubName || report.organization || 'Own project' %></b></td>
+        <td><span>Project date</span><b><%= dates %></b></td>
+      </tr>
+    </table>
+
+    <% if (report.sdgs.length) { %>
+    <h2>Causes (UN goals)</h2>
+    <div class="causes"><% report.sdgs.forEach((g) => { if (g.url) { %><img src="<%= g.url %>" alt="" /><% } }) %><span><%= report.sdgs.map((g) => g.name).join(', ') %></span></div>
+    <% } %>
+
+    <% [
+      ['What is the need in the community?', report.need],
+      ['Investigation summary', report.planned && report.investigationSummary],
+      ['Investigation evidence', report.planned && report.investigationEvidence],
+      ['Planning summary', report.planned && report.planningSummary],
+    ].forEach(([title, body]) => { if (body) { %><h2><%= title %></h2><p class="text"><%= body %></p><% } }) %>
+    <%- include('../partials/report-evidence', { title: 'Planning evidence', photos: photos('planning'), files: files('planning'), links: [] }) %>
+
+    <h2>What they did</h2><p class="text"><%= report.actionSummary %></p>
+    <%- include('../partials/report-evidence', { title: 'Evidence', photos: photos('action'), files: files('action'), links: report.links }) %>
+
+    <h2>Reflection</h2><p class="text"><%= report.reflection %></p>
+
+    <div class="keep">
+      <h2>Hours by task</h2>
+      <table class="tasks">
+        <% report.tasks.forEach((t) => { %><tr><td><%= t.task %></td><td><%= word(t.hours) %></td></tr><% }) %>
+        <tr><td>Total</td><td><%= word(report.hours) %></td></tr>
+      </table>
+    </div>
+
+    <%# Kept together, so the signature is never alone on its own sheet. %>
+    <div class="keep">
+    <% if (report.advisorName) { %><h2>Advisor</h2><p class="text"><%= [report.advisorName, report.advisorContact].filter(Boolean).join(' - ') %></p><% } %>
+    <% if (report.note && report.status !== 'pending') { %><h2>Feedback from the <%= reviewer %></h2><p class="text"><%= report.note %></p><% } %>
+
+    <section class="sign">
+      <h2>Signature</h2>
+      <p><%= report.status === 'rejected' ? `I have reviewed this report by ${owner.name}. The hours were not approved.` : `I have reviewed this report by ${owner.name} and confirm the hours above.` %></p>
+      <div class="sign-row">
+        <b>Community Service Coordinator</b>
+        <div class="line">Signature</div>
+        <div class="line">Date</div>
+      </div>
+    </section>
+    </div>
+  </main>
+  <script src="report-to-sign.js"></script>
+</body>
+</html>

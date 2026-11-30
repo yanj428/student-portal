@@ -3,6 +3,7 @@ const crypto = require('crypto');
 
 const db = require('../db');
 const { requireActiveStudent, requireAdmin, publicStudent } = require('../middleware/auth');
+const { requireStudentPage } = require('../middleware/pageAuth');
 const { csHoursLimiter } = require('../middleware/rateLimit');
 const { fullName } = require('../utils/studentName');
 const { validateOptionalUrl, normalizeUrl } = require('../utils/validateUrl');
@@ -532,5 +533,36 @@ function sendExport(req, res) {
   // The BOM makes Excel read Thai names and other non-English text correctly.
   res.send(`﻿${lines.join('\r\n')}\r\n`);
 }
+
+// "2026-11-08" -> "Nov 8, 2026".
+function longDate(iso) {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+// One report laid out on paper with a line for the coordinator to sign, for
+// printing or saving as a PDF. It names the role, never the person, so it
+// still reads right when someone else takes over. Hours from the school's
+// sheet have no report to print.
+router.get('/report-to-sign', requireStudentPage, (req, res) => {
+  if (!res.locals.student.csCoordinator) return res.redirect('/community-service');
+  const entry = db.readCsHours().find((e) => e.id === req.query.id);
+  const owner = entry && db.findById(entry.studentId);
+  if (!owner) return res.redirect('/service-hours');
+  const report = reportView(entry, { forStudent: false, currentGrade: owner.grade });
+  if (!report.hasReport) return res.redirect('/service-hours');
+
+  const dates = !report.date ? 'No date' : [report.date, report.endDate].filter(Boolean).map(longDate).join(' - ');
+  // Bangkok's date, not the server's (a morning decision is still yesterday in UTC).
+  const reviewedOn = entry.reviewedAt
+    ? new Date(entry.reviewedAt).toLocaleDateString('en-US', { timeZone: 'Asia/Bangkok', year: 'numeric', month: 'short', day: 'numeric' })
+    : '';
+  res.set('Cache-Control', 'private, no-store');
+  res.render('pages/report-to-sign', {
+    report, dates, reviewedOn,
+    owner: { name: fullName(owner), email: owner.email },
+    statusLabel: STATUS_LABEL[report.status] || report.status,
+    reviewer: entry.reviewedByRole === 'admin' ? 'Student Council' : 'Community Service Coordinator',
+  });
+});
 
 module.exports = router;

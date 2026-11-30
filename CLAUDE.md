@@ -87,6 +87,11 @@ they are in `DATA_DIR/cs-evidence/` and only served through
 the coordinator. The report form shrinks photos in the browser before upload
 (the Fly volume is only 1 GB).
 
+`/report-to-sign?id=` (coordinator only, "Download to sign" on Service Hours)
+lays one report out on A4 with a signature line; the browser's print window
+saves it as a PDF. It says "Community Service Coordinator", never a person's
+name, because the person can change each year.
+
 ### Community service events and club leaders
 
 Events (`csEvents`) are posted by StuCo in the admin panel (stored with

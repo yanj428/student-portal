@@ -537,3 +537,48 @@ test('reports no longer ask for the goal of the project', async () => {
   assert.equal(res.status, 201, res.text);
   assert.equal(res.body.entry.goal, undefined);
 });
+
+test('the coordinator can print one report with a line to sign that names the role, not the person', async () => {
+  const student = await signedIn('sign.student@kpis.ac.th', 'Grade 10', 'Sana');
+  const coord = await coordinator('sign.coord@kpis.ac.th');
+  const photo = (await student.agent.post('/api/cs-hours/evidence').attach('file', PNG, 'planting.png')).body.evidence;
+  const report = (await student.agent.post('/api/cs-hours').send(entry({
+    activity: 'Mangroves <script>alert(1)</script>', hours: 4, advisorName: 'Mr. Advisor', evidence: [{ id: photo.id, section: 'action' }],
+  }))).body.entry;
+  const url = `/report-to-sign?id=${report.id}`;
+
+  const waiting = await coord.agent.get(url);
+  assert.equal(waiting.status, 200);
+  assert.match(waiting.text, /Waiting for approval: 4 hours/);
+  assert.match(waiting.headers['cache-control'], /no-store/);
+
+  await coord.agent.post(`/api/cs-hours/review/${report.id}/approve`).send({ note: 'Lovely reflection.' });
+  const { text } = await coord.agent.get(url);
+  assert.match(text, /Approved: 4 hours/);
+  assert.match(text, /by Community Service Coordinator<br/);
+  assert.match(text, /Feedback from the Community Service Coordinator/);
+  assert.match(text, /Lovely reflection\./);
+  assert.match(text, /Sana Tester/);
+  assert.match(text, /I learned how much rubbish washes up every week\./);
+  assert.ok(text.includes(`src="/api/cs-hours/evidence/${photo.id}"`));
+  assert.match(text, /https:\/\/example\.com\/our-video/);
+  assert.match(text, /<div class="line">Signature<\/div>/);
+  assert.ok(!text.includes('Ms. Gia') && !text.includes('Cora'));
+  assert.ok(!text.includes('<script>alert(1)'));
+
+  assert.match(text, /by Sana Tester and confirm the hours above/);
+  await coord.agent.post(`/api/cs-hours/review/${report.id}/reject`).send({ note: '' });
+  const declined = (await coord.agent.get(url)).text;
+  assert.match(declined, /Not approved: 4 hours/);
+  assert.match(declined, /The hours were not approved\./);
+  assert.ok(!declined.includes('confirm the hours'));
+
+  // Nobody but the coordinator, not even the student whose report it is.
+  assert.equal((await student.agent.get(url)).headers.location, '/community-service');
+  assert.equal((await request(app).get(url)).headers.location, '/login');
+  // Nothing to print: an unknown report, or hours from the school's sheet.
+  assert.equal((await coord.agent.get('/report-to-sign?id=nope')).headers.location, '/service-hours');
+  assert.equal((await coord.agent.get('/report-to-sign')).headers.location, '/service-hours');
+  db.writeCsHours([...db.readCsHours(), { id: 'sheet-row', studentId: student.id, title: 'Jai Dog', date: '', grade: 9, sdgs: [], links: [], evidence: [], tasks: [], hours: 3, advisorName: 'Ms. B', status: 'approved', approvedBy: 'AB', createdAt: new Date().toISOString() }]);
+  assert.equal((await coord.agent.get('/report-to-sign?id=sheet-row')).headers.location, '/service-hours');
+});

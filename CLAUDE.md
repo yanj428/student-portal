@@ -30,6 +30,37 @@ npm test       # node's built-in test runner + supertest
 for anything beyond throwaway local testing; `GEMINI_API_KEY` is optional
 and only powers "Extract events with AI" on the School Calendar admin page.
 
+## The PHP version (being switched to)
+
+The school wants the portal on its own PHP website, so there is a full PHP 8.6
+port alongside the Node code (plan: `docs/php-conversion-plan.md`; the last
+Node-only state is the `node-final` tag). It uses the **same SQLite file and
+schema** and the same session cookie format, so data and sign-ins carry over.
+No framework and no Composer packages.
+
+- `public/index.php` is the only entry point (`public/.htaccess` sends every
+  request that isn't a plain file to it); everything else is in `app/`,
+  outside the web root. Routes are `app/routes/<name>.php`, one per Node
+  route file, registered in the same order (`app/bootstrap.php`).
+- Page templates are `app/views/**.php`, converted from `views/**.ejs`.
+  Escape with `e()`, which matches EJS's `<%= %>` exactly.
+- `npm run start:php` serves it at http://localhost:8792.
+  `npm run test:php` runs the **same** test files against PHP
+  (`tests/helpers/php-target.js` swaps the Express app for a `php -S`
+  server per test file); the tests still use Node's `server/db.js` to set up
+  and check data directly. Both `npm test` and `npm run test:php` must pass
+  while both versions exist.
+- CLI scripts: `scripts/php/backup.php`, `seed-import.php`, `seed-export.php`
+  and `import-cs-hours.php` (same options as the Node ones).
+- PHP quirks already handled: PHP renames a cookie with a dot in its name
+  (`kpis.sid`), so `Session` reads the raw Cookie header; JSON `{}` and `[]`
+  both decode to an empty array (`Request::isJsonObject` tells them apart);
+  PHP only parses multipart bodies for POST, so PUT uploads use
+  `request_parse_body()`; any warning becomes an exception (a 500 with the
+  details in the log) instead of being printed into a page.
+- pdf.js for the admin's PDF-to-picture conversion is copied into
+  `public/vendor/pdfjs/` (the school's server has no npm).
+
 ## Data model
 
 Everything lives in one SQLite file (`data/portal.db`, gitignored).

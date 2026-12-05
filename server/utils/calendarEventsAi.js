@@ -1,6 +1,6 @@
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 
-const { GEMINI_API_KEY } = require('../config');
+const { GEMINI_API_KEY, GEMINI_API_URL } = require('../config');
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MAX_EVENTS = 40;
@@ -133,7 +133,7 @@ async function extractCalendarEvents(imageBuffer, mimeType) {
   if (!GEMINI_API_KEY) throw new Error(NOT_CONFIGURED_MESSAGE);
 
   const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
-  const model = genAI.getGenerativeModel({ model: 'gemini-3.1-flash-lite' });
+  const model = genAI.getGenerativeModel({ model: 'gemini-3.1-flash-lite' }, { baseUrl: GEMINI_API_URL });
 
   let response;
   try {

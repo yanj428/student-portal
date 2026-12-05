@@ -67,6 +67,8 @@ const TRUST_PROXY = ['', 'false', '0'].includes(process.env.TRUST_PROXY || '') ?
 // failing to start - it's an enhancement, not something the rest of the
 // site depends on.
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
+// Google's address for Gemini; tests point it at a stand-in.
+const GEMINI_API_URL = process.env.GEMINI_API_URL || undefined;
 
 // A fixed, precomputed hash with no matching password — compared against
 // on every login for an email/admin that doesn't exist, so that branch
@@ -134,4 +136,5 @@ module.exports = {
   TRUST_PROXY,
   DUMMY_PASSWORD_HASH,
   GEMINI_API_KEY,
+  GEMINI_API_URL,
 };

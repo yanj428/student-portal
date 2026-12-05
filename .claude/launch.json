@@ -6,6 +6,12 @@
       "runtimeExecutable": "node",
       "runtimeArgs": ["server/server.js"],
       "port": 8791
+    },
+    {
+      "name": "student-portal-php",
+      "runtimeExecutable": "php",
+      "runtimeArgs": ["-d", "upload_max_filesize=12M", "-d", "post_max_size=14M", "-S", "localhost:8792", "-t", "public", "scripts/php/dev-router.php"],
+      "port": 8792
     }
   ]
 }

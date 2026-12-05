@@ -5,7 +5,9 @@
   "main": "server/server.js",
   "scripts": {
     "start": "node server/server.js",
+    "start:php": "php -d upload_max_filesize=12M -d post_max_size=14M -S localhost:8792 -t public scripts/php/dev-router.php",
     "test": "node --test tests/**/*.test.js",
+    "test:php": "node --require ./tests/helpers/php-target.js --test tests/**/*.test.js",
     "backup": "node scripts/backup.js",
     "seed": "node scripts/seedImport.js",
     "seed:export": "node scripts/seedExport.js",

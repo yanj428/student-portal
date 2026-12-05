@@ -3,8 +3,6 @@
 // (https://www.canva.com/design/.../view?embed) or the whole embed code Canva
 // gives out. Only the frame's address is kept, never any of the pasted HTML.
 
-use Uri\WhatWg\Url as WhatWgUrl;
-
 final class Canva
 {
     private static function decodeEntities(string $text): string
@@ -38,7 +36,7 @@ final class Canva
 
         $urlError = Url::validateOptional($text, 'Embed link', ['canva.com']);
         if ($urlError) return ['error' => str_replace('must be a canva.com link', 'must be a Canva (canva.com) link', $urlError)];
-        $url = WhatWgUrl::parse(Url::normalize($text));
+        $url = WebUrl::parse(Url::normalize($text));
         if (!str_starts_with($url->getPath(), '/design/')) return ['error' => 'That is not a link to a Canva design.'];
         if (!in_array('embed', self::queryNames($url->getQuery()), true)) $url = $url->withQuery('embed');
         return ['url' => $url->toAsciiString()];
@@ -47,7 +45,7 @@ final class Canva
     // The normal "open it" link for an embed address: the same design without ?embed.
     public static function viewUrlFromEmbed(string $embedUrl): string
     {
-        $url = WhatWgUrl::parse($embedUrl);
+        $url = WebUrl::parse($embedUrl);
         if (!$url) return '';
         $query = $url->getQuery();
         $kept = $query === null || $query === '' ? [] : array_values(array_filter(

@@ -125,7 +125,10 @@ final class Config
 
     private static function absolute(string $path): string
     {
-        return str_starts_with($path, '/') ? rtrim($path, '/') : getcwd() . '/' . rtrim($path, '/');
+        // A Windows drive path (C:\... or C:/...) is absolute too: the school's
+        // server may be Windows, and so is the computer this is developed on.
+        $isAbsolute = str_starts_with($path, '/') || preg_match('~^[A-Za-z]:[\\\\/]~', $path);
+        return $isAbsolute ? rtrim($path, '/\\') : getcwd() . '/' . rtrim($path, '/\\');
     }
 
     // Values already in the environment win, as with dotenv.

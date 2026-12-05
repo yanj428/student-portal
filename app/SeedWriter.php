@@ -57,7 +57,7 @@ final class SeedWriter
             $source = realpath(Config::$uploadsDir . '/' . $relative);
             // A stored value like "/uploads/../data/portal.db" must never copy
             // files from outside the uploads folder into the committed seed.
-            if ($source === false || !str_starts_with($source, $uploadsReal . '/')) return;
+            if ($source === false || !str_starts_with($source, $uploadsReal . DIRECTORY_SEPARATOR)) return;
             $destination = "$assetsDir/$relative";
             if (!is_dir(dirname($destination))) mkdir(dirname($destination), 0775, true);
             copy($source, $destination);

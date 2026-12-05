@@ -2,11 +2,11 @@
 // Community service hours: students' project reports, their evidence files,
 // and the coordinator's review.
 
-// A report follows the school's Project Report form: what the need was, the
-// goal, how it was investigated and planned (for a project the student
-// planned themselves), what they did with evidence, a reflection, the hours
-// broken down by task, and the advisor who can confirm it.
-const CS_LIMITS = ['title' => 120, 'organization' => 120, 'need' => 2000, 'goal' => 2000, 'investigationSummary' => 2000, 'investigationEvidence' => 2000, 'planningSummary' => 2000, 'actionSummary' => 3000, 'reflection' => 3000, 'advisorName' => 100, 'advisorContact' => 200, 'task' => 120];
+// A report follows the school's Project Report form: what the need was, how
+// it was investigated and planned (for a project the student planned
+// themselves), what they did with evidence, a reflection, the hours broken
+// down by task, and the advisor who can confirm it.
+const CS_LIMITS = ['title' => 120, 'organization' => 120, 'need' => 2000, 'investigationSummary' => 2000, 'investigationEvidence' => 2000, 'planningSummary' => 2000, 'actionSummary' => 3000, 'reflection' => 3000, 'advisorName' => 100, 'advisorContact' => 200, 'task' => 120];
 const CS_SDGS_MAX = 3;
 const CS_LINKS_MAX = 5;
 const CS_EVIDENCE_MAX = 10;
@@ -18,7 +18,6 @@ const CS_BULK_MAX = 100;
 const CS_QUESTION = [
     'title' => 'the project title',
     'need' => 'what the need in the community is',
-    'goal' => 'the goal of the project',
     'investigationSummary' => 'the investigation summary',
     'planningSummary' => 'the planning summary',
     'actionSummary' => 'what you did',
@@ -32,9 +31,20 @@ function cs_targets(): array
     return CsHours::targetsFrom(Db::read('csHourTargets'));
 }
 
+// The school's targets with this student's own hours-to-graduate, if the
+// coordinator set one. 'custom' says the total is theirs, not the school's.
+function cs_targets_for_student(string $studentId, ?array $school = null, ?array $own = null): array
+{
+    $school ??= cs_targets();
+    $mine = Util::findBy($own ?? Db::read('csStudentTargets'), 'id', $studentId);
+    return $mine ? [...$school, 'total' => $mine['total'], 'custom' => true] : [...$school, 'custom' => false];
+}
+
+// The clubs a report can be "with": every community service club, plus any
+// after-school club an admin has marked as also doing community service.
 function cs_clubs(): array
 {
-    return array_values(array_filter(Db::read('clubs'), fn($c) => $c['type'] === 'community-service'));
+    return array_values(array_filter(Db::read('clubs'), fn($c) => $c['type'] === 'community-service' || !empty($c['serviceHours'])));
 }
 
 function is_quarter_hours(mixed $n): bool
@@ -52,15 +62,30 @@ function cs_valid_date(mixed $value): bool
     return is_string($value) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
 }
 
-// Returns ['report' => ...] or ['error' => ...]. $studentId is whose evidence may be attached.
-function read_cs_report(mixed $body, string $studentId): array
+// Returns ['report' => ...] or ['error' => ...]. $student is who is saving it:
+// whose evidence may be attached, and the highest grade the service can have
+// been done in.
+function read_cs_report(mixed $body, array $student): array
 {
     if (!is_array($body)) return ['error' => 'Please fill in the form.'];
+    $studentId = $student['id'];
     $report = [];
+
+    // The grade the student was in when they did the service (Grades 9-12, and
+    // never above the grade they are in now).
+    $currentGrade = CsHours::gradeNumber($student['grade']);
+    $serviceGrade = $body['serviceGrade'] ?? null;
+    if (!is_whole_number($serviceGrade) || $serviceGrade < 9 || $serviceGrade > 12) {
+        return ['error' => 'Please choose the grade you were in when you did this service.'];
+    }
+    if ($currentGrade !== null && $serviceGrade > $currentGrade) {
+        return ['error' => "You are in Grade $currentGrade now, so the service cannot be from a later grade."];
+    }
+    $report['serviceGrade'] = (int) $serviceGrade;
 
     $planned = ($body['planned'] ?? null) === true;
     $textFields = [
-        ['title', true], ['organization', false], ['need', true], ['goal', true],
+        ['title', true], ['organization', false], ['need', true],
         ['investigationSummary', $planned], ['investigationEvidence', false], ['planningSummary', $planned],
         ['actionSummary', true], ['reflection', true], ['advisorName', true], ['advisorContact', false],
     ];
@@ -84,7 +109,7 @@ function read_cs_report(mixed $body, string $studentId): array
     $report['clubId'] = '';
     if (!empty($body['clubId'])) {
         $club = Util::findBy(cs_clubs(), 'id', $body['clubId']);
-        if (!$club) return ['error' => 'Please choose one of the community service clubs.'];
+        if (!$club) return ['error' => 'Please choose one of the clubs in the list.'];
         $report['clubId'] = $club['id'];
         $report['clubName'] = $club['name'];
         $report['organization'] = '';
@@ -151,25 +176,26 @@ function read_cs_report(mixed $body, string $studentId): array
 
 // The full report as the student or coordinator sees it. The coordinator's
 // note is only shown to the student once there is a decision to explain.
-function cs_report_view(array $entry, bool $forStudent, ?string $currentGrade = null): array
+function cs_report_view(array $entry, bool $forStudent, ?string $currentGrade = null, string $evidenceBase = '/api/cs-hours/evidence'): array
 {
     $club = !empty($entry['clubId']) ? Util::findBy(cs_clubs(), 'id', $entry['clubId']) : null;
     $evidence = [];
     foreach ($entry['evidence'] ?? [] as $ref) {
         $stored = CsEvidence::find($ref['id']);
-        if ($stored) $evidence[] = ['id' => $stored['id'], 'section' => $ref['section'], 'name' => $stored['name'], 'mimetype' => $stored['mimetype'], 'url' => "/api/cs-hours/evidence/{$stored['id']}"];
+        if ($stored) $evidence[] = ['id' => $stored['id'], 'section' => $ref['section'], 'name' => $stored['name'], 'mimetype' => $stored['mimetype'], 'url' => "$evidenceBase/{$stored['id']}"];
     }
+    $byAdmin = ($entry['reviewedByRole'] ?? null) === 'admin';
     $view = [
         'id' => $entry['id'],
         'title' => $entry['title'] ?? null,
         'clubId' => $entry['clubId'] ?? '',
         'clubName' => $club ? $club['name'] : ($entry['clubName'] ?? ''),
         'organization' => $entry['organization'] ?? '',
+        'serviceGrade' => !empty($entry['serviceGrade']) ? $entry['serviceGrade'] : null,
         'date' => $entry['date'] ?? null,
         'endDate' => $entry['endDate'] ?? '',
         'sdgs' => array_map(fn($n) => ['number' => $n, 'name' => Sdgs::NAMES[$n - 1] ?? null, 'url' => Sdgs::badges([$n])[0]['url'] ?? ''], $entry['sdgs'] ?? []),
         'need' => $entry['need'] ?? null,
-        'goal' => $entry['goal'] ?? null,
         'planned' => !empty($entry['planned']),
         'investigationSummary' => $entry['investigationSummary'] ?? '',
         'investigationEvidence' => $entry['investigationEvidence'] ?? '',
@@ -185,11 +211,25 @@ function cs_report_view(array $entry, bool $forStudent, ?string $currentGrade = 
         // Hours the coordinator recorded without a project report have nothing to open.
         'hasReport' => !empty($entry['need']) || !empty($entry['actionSummary']) || !empty($entry['reflection']),
         'status' => $entry['status'],
-        'grade' => $currentGrade ? CsHours::entryGrade($entry, $currentGrade) : null,
-        'approvedBy' => $entry['status'] === 'approved' ? (($entry['approvedBy'] ?? '') ?: CsHours::initialsOf($entry['reviewedBy'] ?? '')) : '',
+        // A report the student fixed and sent again after it was not approved:
+        // when, how many times, and the feedback they were answering.
+        'resubmitted' => !empty($entry['resubmittedAt']),
+        'resubmissions' => $entry['resubmissions'] ?? 0,
+        'previousNote' => $entry['previousNote'] ?? '',
+        // When it last reached the coordinator, for ordering the review list.
+        'sentAt' => ($entry['resubmittedAt'] ?? '') ?: ($entry['createdAt'] ?? null),
+        // The grade the service was done in: what the student chose on the
+        // form, else what the school's sheet said for an imported row, else
+        // worked out from the date.
+        'grade' => CsHours::entryGrade($entry, $currentGrade),
+        // Initials of whoever approved it: from the school's sheet for imported
+        // rows, else the reviewer's; an admin's approval shows as StuCo.
+        'approvedBy' => $entry['status'] === 'approved' ? (($entry['approvedBy'] ?? '') ?: ($byAdmin ? 'StuCo' : CsHours::initialsOf($entry['reviewedBy'] ?? ''))) : '',
         // A decision the student has not seen yet (cleared when they open Community Service).
         'isNew' => $forStudent && $entry['status'] !== 'pending' && ($entry['studentSeen'] ?? null) === false,
         'note' => $forStudent && $entry['status'] === 'pending' ? '' : ($entry['note'] ?? ''),
+        // Who the student sees the note from: Ms. Gia, or StuCo when an admin decided.
+        'noteFrom' => $byAdmin ? 'Student Council' : 'Ms. Gia',
         'createdAt' => $entry['createdAt'] ?? null,
     ];
     if (!$forStudent) {
@@ -229,6 +269,19 @@ function find_own_changeable(Request $req, array $entries): int|Response
         return $i;
     }
     return Response::error('Report not found.', 404);
+}
+
+function cs_send_evidence(array $item): Response
+{
+    $path = CsEvidence::fileFor($item);
+    if (!is_file($path)) return Response::error('File not found.', 404);
+    $isPdf = $item['mimetype'] === 'application/pdf';
+    // A PDF is downloaded rather than opened on our own site, and nothing in
+    // either kind of file may run as part of our pages.
+    return Response::file($path, $item['mimetype'])
+        ->header('Content-Disposition', ($isPdf ? 'attachment' : 'inline') . '; filename="' . preg_replace('/[^\w.\- ]/', '_', $item['name']) . '"')
+        ->header('Content-Security-Policy', "default-src 'none'; sandbox")
+        ->header('Cache-Control', 'private, max-age=3600');
 }
 
 // A spreadsheet cell starting with one of these runs as a formula when the
@@ -272,21 +325,18 @@ return function (App $app): void {
         return Response::json(['evidence' => ['id' => $item['id'], 'name' => $item['name'], 'mimetype' => $item['mimetype'], 'url' => "/api/cs-hours/evidence/{$item['id']}"]], 201);
     }));
 
-    // Only the student who uploaded a file and the coordinator can open it.
+    // Only the student who uploaded a file and the coordinator can open it here
+    // (StuCo admins open it through /api/admin/cs-hours/evidence/:id).
     $app->get('/api/cs-hours/evidence/:id', $student, function (Request $req) {
         $item = CsEvidence::find($req->params['id']);
         if (!$item || ($item['studentId'] !== $req->student['id'] && !CsHours::isCoordinator($req->student))) {
             return Response::error('File not found.', 404);
         }
-        $path = CsEvidence::fileFor($item);
-        if (!is_file($path)) return Response::error('File not found.', 404);
-        $isPdf = $item['mimetype'] === 'application/pdf';
-        // A PDF is downloaded rather than opened on our own site, and nothing in
-        // either kind of file may run as part of our pages.
-        return Response::file($path, $item['mimetype'])
-            ->header('Content-Disposition', ($isPdf ? 'attachment' : 'inline') . '; filename="' . preg_replace('/[^\w.\- ]/', '_', $item['name']) . '"')
-            ->header('Content-Security-Policy', "default-src 'none'; sandbox")
-            ->header('Cache-Control', 'private, max-age=3600');
+        return cs_send_evidence($item);
+    });
+    $app->get('/api/admin/cs-hours/evidence/:id', [Auth::class, 'requireAdmin'], function (Request $req) {
+        $item = CsEvidence::find($req->params['id']);
+        return $item ? cs_send_evidence($item) : Response::error('File not found.', 404);
     });
 
     // ---- Students: their own reports ----
@@ -306,13 +356,13 @@ return function (App $app): void {
             'entries' => $views,
             'totals' => CsHours::totals($mine),
             'gradeTotals' => CsHours::gradeTotals($mine, $req->student['grade']),
-            'targets' => cs_targets(),
+            'targets' => cs_targets_for_student($req->student['id']),
             'today' => CsHours::schoolToday(),
         ]);
     });
 
     $app->post('/api/cs-hours', $logger, RateLimit::limited('csHours', function (Request $req) {
-        $read = read_cs_report($req->body, $req->student['id']);
+        $read = read_cs_report($req->body, $req->student);
         if (isset($read['error'])) return Response::error($read['error'], 400);
         $now = Util::nowIso();
         $entry = ['id' => Util::uuid(), 'studentId' => $req->student['id'], ...$read['report'], 'status' => 'pending', 'note' => '', 'createdAt' => $now, 'updatedAt' => $now];
@@ -325,11 +375,18 @@ return function (App $app): void {
         $entries = Db::read('csHours');
         $i = find_own_changeable($req, $entries);
         if ($i instanceof Response) return $i;
-        $read = read_cs_report($req->body, $req->student['id']);
+        $read = read_cs_report($req->body, $req->student);
         if (isset($read['error'])) return Response::error($read['error'], 400);
 
         $before = array_column($entries[$i]['evidence'] ?? [], 'id');
-        $entry = [...$entries[$i], ...$read['report'], 'status' => 'pending', 'note' => '', 'reviewedBy' => '', 'reviewedAt' => '', 'updatedAt' => Util::nowIso()];
+        $previous = $entries[$i];
+        $now = Util::nowIso();
+        $entry = [...$previous, ...$read['report'], 'status' => 'pending', 'note' => '', 'reviewedBy' => '', 'reviewedAt' => '', 'updatedAt' => $now];
+        // Fixed after "Not approved": the coordinator sees it was sent again,
+        // and what their earlier feedback was.
+        if ($previous['status'] === 'rejected') {
+            $entry = [...$entry, 'resubmittedAt' => $now, 'resubmissions' => ($previous['resubmissions'] ?? 0) + 1, 'previousNote' => $previous['note'] ?? ''];
+        }
         if (!$read['report']['clubId']) unset($entry['clubName']);
         $entries[$i] = $entry;
         Db::write('csHours', $entries);
@@ -348,71 +405,138 @@ return function (App $app): void {
         return Response::json(['ok' => true]);
     });
 
-    // ---- The coordinator: review everyone's reports ----
-
-    $app->get('/api/cs-hours/review', $coordinator, function () {
-        $yearStart = CsHours::schoolYearStart();
-        $students = array_values(array_filter(Db::readStudents(), fn($s) => CsHours::logsServiceHours($s['grade'])));
-        $gradeOf = array_column($students, 'grade', 'id');
-        $entries = array_values(array_filter(Db::read('csHours'), fn($e) => isset($gradeOf[$e['studentId']])));
-        return Response::json([
-            'students' => array_map(function ($s) use ($entries, $yearStart) {
-                $pub = Auth::publicStudent($s);
-                $own = array_filter($entries, fn($e) => $e['studentId'] === $s['id']);
-                return [
-                    'id' => $s['id'], 'fullName' => $pub['fullName'], 'email' => $s['email'], 'grade' => $s['grade'],
-                    'gradeLabel' => $pub['gradeLabel'], 'gradeNumber' => CsHours::gradeNumber($s['grade']), ...CsHours::totals($own, $yearStart),
-                ];
-            }, $students),
-            'entries' => array_map(fn($e) => cs_report_view($e, false, $gradeOf[$e['studentId']]), $entries),
-            'targets' => cs_targets(),
-            'yearStart' => $yearStart,
-        ]);
-    });
-
-    // Approves several reports at once. Body: { items: [{ id, note }] }; each
-    // report keeps whatever note the coordinator typed on its own card.
-    $app->post('/api/cs-hours/review/approve-many', $coordinator, function (Request $req) {
-        $items = $req->input('items');
-        if (!is_array($items) || !array_is_list($items) || !$items) return Response::error('Choose at least one report.', 400);
-        if (count($items) > CS_BULK_MAX) return Response::error('Approve up to ' . CS_BULK_MAX . ' reports at a time.', 400);
-
-        $entries = Db::read('csHours');
-        $indexById = array_flip(array_column($entries, 'id'));
-        foreach ($items as $item) {
-            if (!is_array($item) || !is_string($item['id'] ?? null) || !isset($indexById[$item['id']])) {
-                return Response::error('One of the reports was not found. Reload the page and try again.', 404);
-            }
-            if (array_key_exists('note', $item) && (!is_string($item['note']) || Util::len(trim($item['note'])) > CS_NOTE_MAX)) {
-                return Response::error('Notes must be ' . CS_NOTE_MAX . ' characters or fewer.', 400);
-            }
+    // ---- Reviewing everyone's reports ----
+    // The coordinator (Ms. Gia) reviews on the student site at
+    // /api/cs-hours/review and is the only one who approves, declines or sets
+    // the hour targets. StuCo admins see the same reports in the admin panel
+    // at /api/admin/cs-hours, view only (the school decided StuCo should not
+    // approve hours).
+    $reviewers = [
+        ['base' => '/api/cs-hours/review', 'auth' => $coordinator, 'evidenceBase' => '/api/cs-hours/evidence', 'canDecide' => true],
+        ['base' => '/api/admin/cs-hours', 'auth' => [Auth::class, 'requireAdmin'], 'evidenceBase' => '/api/admin/cs-hours/evidence', 'canDecide' => false],
+    ];
+    $export = function () use ($collator) {
+        $students = array_column(Db::readStudents(), null, 'id');
+        $rows = [];
+        foreach (Db::read('csHours') as $e) {
+            $s = $students[$e['studentId']] ?? null;
+            if ($s) $rows[] = ['e' => cs_report_view($e, false, $s['grade']), 's' => $s];
         }
-        $reviewedBy = Util::fullName($req->student);
-        $reviewedAt = Util::nowIso();
-        foreach ($items as $item) {
-            $i = $indexById[$item['id']];
-            $entries[$i] = [...$entries[$i], 'status' => 'approved', 'note' => trim($item['note'] ?? ''), 'approvedBy' => '', 'reviewedBy' => $reviewedBy, 'reviewedAt' => $reviewedAt, 'studentSeen' => false];
-        }
-        Db::write('csHours', $entries);
-        return Response::json(['approved' => count($items)]);
-    });
+        usort($rows, fn($a, $b) => $collator->compare(Util::fullName($a['s']), Util::fullName($b['s'])) ?: strcmp($a['e']['date'] ?? '', $b['e']['date'] ?? ''));
 
-    // The coordinator can also change a decision later, for example after
-    // hearing back from the advisor.
-    foreach (['approve' => 'approved', 'reject' => 'rejected'] as $action => $status) {
-        $app->post("/api/cs-hours/review/:id/$action", $coordinator, function (Request $req) use ($status) {
-            $note = $req->input('note');
-            $note = is_string($note) ? trim($note) : '';
-            if (Util::len($note) > CS_NOTE_MAX) return Response::error('The note must be ' . CS_NOTE_MAX . ' characters or fewer.', 400);
-            $entries = Db::read('csHours');
-            foreach ($entries as &$entry) {
-                if ($entry['id'] !== $req->params['id']) continue;
-                $entry = [...$entry, 'status' => $status, 'note' => $note, 'approvedBy' => '', 'reviewedBy' => Util::fullName($req->student), 'reviewedAt' => Util::nowIso(), 'studentSeen' => false];
-                Db::write('csHours', $entries);
-                return Response::json(['ok' => true]);
-            }
-            return Response::error('Report not found.', 404);
+        $header = ['Student', 'Email', 'Grade now', 'Grade when done', 'Project title', 'Club or organization', 'Start date', 'End date', 'Hours', 'UN goals',
+            'Need in the community', 'Action summary', 'Reflection', 'Hours by task', 'Advisor', 'Advisor contact',
+            'Status', 'Note', 'Reviewed by', 'Admin initials', 'Reviewed on', 'Submitted on'];
+        $lines = [$header];
+        foreach ($rows as ['e' => $e, 's' => $s]) {
+            $lines[] = [
+                Util::fullName($s), $s['email'], $s['grade'], $e['grade'] ? "Grade {$e['grade']}" : '', $e['title'], ($e['clubName'] ?: $e['organization']) ?: 'Own project', $e['date'], $e['endDate'], $e['hours'],
+                implode('; ', array_map(fn($g) => "{$g['number']}. {$g['name']}", $e['sdgs'])), $e['need'], $e['actionSummary'], $e['reflection'],
+                implode('; ', array_map(fn($t) => "{$t['task']} ({$t['hours']})", $e['tasks'])), $e['advisorName'], $e['advisorContact'],
+                CS_STATUS_LABEL[$e['status']] ?? $e['status'], $e['note'], $e['reviewedBy'], $e['approvedBy'],
+                $e['reviewedAt'] ? substr($e['reviewedAt'], 0, 10) : '', substr((string) $e['createdAt'], 0, 10),
+            ];
+        }
+        $res = new Response();
+        $res->headers['Content-Type'] = 'text/csv; charset=utf-8';
+        $res->headers['Content-Disposition'] = 'attachment; filename="service-hours-' . CsHours::schoolToday() . '.csv"';
+        // The BOM makes Excel read Thai names and other non-English text correctly.
+        $res->body = "\u{FEFF}" . implode("\r\n", array_map(fn($cells) => implode(',', array_map('csv_cell', $cells)), $lines)) . "\r\n";
+        return $res;
+    };
+
+    foreach ($reviewers as $reviewer) {
+        ['base' => $base, 'auth' => $auth, 'evidenceBase' => $evidenceBase] = $reviewer;
+
+        $app->get($base, $auth, function () use ($evidenceBase) {
+            $yearStart = CsHours::schoolYearStart();
+            $students = array_values(array_filter(Db::readStudents(), fn($s) => CsHours::logsServiceHours($s['grade'])));
+            $gradeOf = array_column($students, 'grade', 'id');
+            $entries = array_values(array_filter(Db::read('csHours'), fn($e) => isset($gradeOf[$e['studentId']])));
+            $school = cs_targets();
+            $own = Db::read('csStudentTargets');
+            return Response::json([
+                'students' => array_map(function ($s) use ($entries, $yearStart, $school, $own) {
+                    $pub = Auth::publicStudent($s);
+                    $mine = cs_targets_for_student($s['id'], $school, $own);
+                    $theirs = array_filter($entries, fn($e) => $e['studentId'] === $s['id']);
+                    return [
+                        'id' => $s['id'], 'fullName' => $pub['fullName'], 'email' => $s['email'], 'grade' => $s['grade'],
+                        'gradeLabel' => $pub['gradeLabel'], 'gradeNumber' => CsHours::gradeNumber($s['grade']),
+                        'target' => $mine['total'], 'customTarget' => $mine['custom'], ...CsHours::totals($theirs, $yearStart),
+                    ];
+                }, $students),
+                'entries' => array_map(fn($e) => cs_report_view($e, false, $gradeOf[$e['studentId']], $evidenceBase), $entries),
+                'targets' => $school,
+                'yearStart' => $yearStart,
+            ]);
         });
+
+        if ($reviewer['canDecide']) {
+            // A student's own hours-to-graduate. Body: { total: 75 }, or
+            // { total: null } to go back to the school's number.
+            $app->put("$base/students/:id/target", $auth, function (Request $req) {
+                $student = Db::findById($req->params['id']);
+                if (!$student || !CsHours::logsServiceHours($student['grade'])) return Response::error('Student not found.', 404);
+                $total = $req->input('total');
+                $rest = array_values(array_filter(Db::read('csStudentTargets'), fn($t) => $t['id'] !== $student['id']));
+                if ($req->hasInput('total') && $total === null) {
+                    Db::write('csStudentTargets', $rest);
+                    return Response::json(['target' => cs_targets()['total'], 'customTarget' => false]);
+                }
+                if (!is_quarter_hours($total) || $total <= 0 || $total > CS_TARGET_MAX) {
+                    return Response::error('Hours to graduate must be a number of hours from 1 to ' . CS_TARGET_MAX . '.', 400);
+                }
+                Db::write('csStudentTargets', [...$rest, ['id' => $student['id'], 'total' => $total]]);
+                return Response::json(['target' => $total, 'customTarget' => true]);
+            });
+
+            // Approves several reports at once. Body: { items: [{ id, note }] };
+            // each report keeps whatever note was typed on its own card.
+            $app->post("$base/approve-many", $auth, function (Request $req) {
+                $items = $req->input('items');
+                if (!is_array($items) || !array_is_list($items) || !$items) return Response::error('Choose at least one report.', 400);
+                if (count($items) > CS_BULK_MAX) return Response::error('Approve up to ' . CS_BULK_MAX . ' reports at a time.', 400);
+
+                $entries = Db::read('csHours');
+                $indexById = array_flip(array_column($entries, 'id'));
+                foreach ($items as $item) {
+                    if (!is_array($item) || !is_string($item['id'] ?? null) || !isset($indexById[$item['id']])) {
+                        return Response::error('One of the reports was not found. Reload the page and try again.', 404);
+                    }
+                    if (array_key_exists('note', $item) && (!is_string($item['note']) || Util::len(trim($item['note'])) > CS_NOTE_MAX)) {
+                        return Response::error('Notes must be ' . CS_NOTE_MAX . ' characters or fewer.', 400);
+                    }
+                }
+                $who = ['reviewedBy' => Util::fullName($req->student), 'reviewedByRole' => 'coordinator', 'approvedBy' => ''];
+                $reviewedAt = Util::nowIso();
+                foreach ($items as $item) {
+                    $i = $indexById[$item['id']];
+                    $entries[$i] = [...$entries[$i], 'status' => 'approved', 'note' => trim($item['note'] ?? ''), ...$who, 'reviewedAt' => $reviewedAt, 'studentSeen' => false];
+                }
+                Db::write('csHours', $entries);
+                return Response::json(['approved' => count($items)]);
+            });
+
+            // A decision can also be changed later, for example after hearing back from the advisor.
+            foreach (['approve' => 'approved', 'reject' => 'rejected'] as $action => $status) {
+                $app->post("$base/:id/$action", $auth, function (Request $req) use ($status) {
+                    $note = $req->input('note');
+                    $note = is_string($note) ? trim($note) : '';
+                    if (Util::len($note) > CS_NOTE_MAX) return Response::error('The note must be ' . CS_NOTE_MAX . ' characters or fewer.', 400);
+                    $entries = Db::read('csHours');
+                    foreach ($entries as &$entry) {
+                        if ($entry['id'] !== $req->params['id']) continue;
+                        $entry = [...$entry, 'status' => $status, 'note' => $note, 'reviewedBy' => Util::fullName($req->student), 'reviewedByRole' => 'coordinator', 'approvedBy' => '', 'reviewedAt' => Util::nowIso(), 'studentSeen' => false];
+                        Db::write('csHours', $entries);
+                        return Response::json(['ok' => true]);
+                    }
+                    return Response::error('Report not found.', 404);
+                });
+            }
+        }
+
+        $app->get("$base/export.csv", $auth, $export);
     }
 
     // Body: { total: 100, yearly: 25 }: the hours needed to graduate and the
@@ -431,33 +555,40 @@ return function (App $app): void {
         return Response::json(['targets' => CsHours::targetsFrom($rows)]);
     });
 
-    $app->get('/api/cs-hours/export.csv', $coordinator, function () use ($collator) {
-        $students = array_column(Db::readStudents(), null, 'id');
-        $rows = [];
-        foreach (Db::read('csHours') as $e) {
-            $s = $students[$e['studentId']] ?? null;
-            if ($s) $rows[] = ['e' => cs_report_view($e, false, $s['grade']), 's' => $s];
-        }
-        usort($rows, fn($a, $b) => $collator->compare(Util::fullName($a['s']), Util::fullName($b['s'])) ?: strcmp($a['e']['date'] ?? '', $b['e']['date'] ?? ''));
+    // The old coordinator URL for the spreadsheet; the review routes above serve it too.
+    $app->get('/api/cs-hours/export.csv', $coordinator, $export);
 
-        $header = ['Student', 'Email', 'Grade', 'Project title', 'Club or organization', 'Start date', 'End date', 'Hours', 'UN goals',
-            'Need in the community', 'Goal', 'Action summary', 'Reflection', 'Hours by task', 'Advisor', 'Advisor contact',
-            'Status', 'Note', 'Reviewed by', 'Admin initials', 'Reviewed on', 'Submitted on', 'Grade at project'];
-        $lines = [$header];
-        foreach ($rows as ['e' => $e, 's' => $s]) {
-            $lines[] = [
-                Util::fullName($s), $s['email'], $s['grade'], $e['title'], ($e['clubName'] ?: $e['organization']) ?: 'Own project', $e['date'], $e['endDate'], $e['hours'],
-                implode('; ', array_map(fn($g) => "{$g['number']}. {$g['name']}", $e['sdgs'])), $e['need'], $e['goal'], $e['actionSummary'], $e['reflection'],
-                implode('; ', array_map(fn($t) => "{$t['task']} ({$t['hours']})", $e['tasks'])), $e['advisorName'], $e['advisorContact'],
-                CS_STATUS_LABEL[$e['status']] ?? $e['status'], $e['note'], $e['reviewedBy'], $e['approvedBy'],
-                $e['reviewedAt'] ? substr($e['reviewedAt'], 0, 10) : '', substr((string) $e['createdAt'], 0, 10), $e['grade'],
-            ];
-        }
-        $res = new Response();
-        $res->headers['Content-Type'] = 'text/csv; charset=utf-8';
-        $res->headers['Content-Disposition'] = 'attachment; filename="service-hours-' . CsHours::schoolToday() . '.csv"';
-        // The BOM makes Excel read Thai names and other non-English text correctly.
-        $res->body = "\u{FEFF}" . implode("\r\n", array_map(fn($cells) => implode(',', array_map('csv_cell', $cells)), $lines)) . "\r\n";
-        return $res;
+    // One report laid out on paper with a line for the coordinator to sign, for
+    // printing or saving as a PDF. It names the role, never the person, so it
+    // still reads right when someone else takes over. Hours from the school's
+    // sheet have no report to print.
+    $app->get('/report-to-sign', function (Request $req) {
+        $gate = Pages::signedInStudent();
+        if ($gate instanceof Response) return $gate;
+        [, $student] = $gate;
+        if (!$student['csCoordinator']) return Response::redirect('/community-service');
+        $id = $req->query['id'] ?? null;
+        $entry = is_string($id) ? Util::findBy(Db::read('csHours'), 'id', $id) : null;
+        $owner = $entry ? Db::findById($entry['studentId']) : null;
+        if (!$owner) return Response::redirect('/service-hours');
+        $report = cs_report_view($entry, false, $owner['grade']);
+        if (!$report['hasReport']) return Response::redirect('/service-hours');
+
+        // "2026-11-08" -> "Nov 8, 2026".
+        $longDate = fn(string $iso) => (new DateTimeImmutable($iso))->format('M j, Y');
+        $dates = !$report['date'] ? 'No date' : implode(' - ', array_map($longDate, array_filter([$report['date'], $report['endDate']])));
+        // Bangkok's date, not the server's (a morning decision is still yesterday in UTC).
+        $reviewedOn = !empty($entry['reviewedAt'])
+            ? (new DateTimeImmutable($entry['reviewedAt']))->setTimezone(new DateTimeZone('Asia/Bangkok'))->format('M j, Y')
+            : '';
+        $html = View::render('pages/report-to-sign', [
+            'report' => $report,
+            'dates' => $dates,
+            'reviewedOn' => $reviewedOn,
+            'owner' => ['name' => Util::fullName($owner), 'email' => $owner['email']],
+            'statusLabel' => CS_STATUS_LABEL[$report['status']] ?? $report['status'],
+            'reviewer' => ($entry['reviewedByRole'] ?? null) === 'admin' ? 'Student Council' : 'Community Service Coordinator',
+        ]);
+        return Response::html($html)->header('Cache-Control', 'private, no-store');
     });
 };

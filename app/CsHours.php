@@ -84,12 +84,14 @@ final class CsHours
         return implode('', array_map(fn($w) => mb_strtoupper(mb_substr($w, 0, 1)), $words));
     }
 
-    // Imported hours carry the grade written in the school's sheet; a report
-    // filled in on the site gets it from its date.
+    // The grade a project was done in: what the student chose on the report form,
+    // else the grade written in the school's sheet for imported hours, else worked
+    // out from the date (reports sent before the form asked).
     public static function entryGrade(array $entry, ?string $currentGrade, ?string $today = null): ?int
     {
+        if (!empty($entry['serviceGrade'])) return (int) $entry['serviceGrade'];
         if (!empty($entry['grade'])) return (int) $entry['grade'];
-        return !empty($entry['date']) ? self::gradeAtDate($currentGrade, $entry['date'], $today) : null;
+        return !empty($entry['date']) && $currentGrade ? self::gradeAtDate($currentGrade, $entry['date'], $today) : null;
     }
 
     // Approved hours per grade (9 to 12), for the Running totals card.

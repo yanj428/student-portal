@@ -237,7 +237,7 @@ test('a report follows the Project Report form', async () => {
   const { agent } = await signedIn('hrs.form@kpis.ac.th', 'Grade 10');
   db.writeClubs([
     { id: 'club-green', type: 'community-service', name: 'Green Club', sdgs: [13, 15], createdAt: new Date().toISOString() },
-    { id: 'club-media', type: 'after-school', name: 'Media Club', createdAt: new Date().toISOString() },
+    { id: 'club-drama', type: 'after-school', name: 'Drama Club', createdAt: new Date().toISOString() },
   ]);
   const options = (await agent.get('/api/cs-hours/options')).body;
   assert.deepEqual(options.clubs.map((c) => c.name), ['Green Club']);
@@ -255,7 +255,7 @@ test('a report follows the Project Report form', async () => {
     ['four causes', entry({ sdgs: [1, 2, 3, 4] })],
     ['cause 18', entry({ sdgs: [18] })],
     ['ends before it starts', entry({ date: schoolToday(), endDate: yesterday })],
-    ['after-school club', entry({ clubId: 'club-media' })],
+    ['after-school club', entry({ clubId: 'club-drama' })],
     ['no tasks', entry({ tasks: [] })],
     ['task without hours', entry({ tasks: [{ task: 'Helping', hours: null }] })],
     ['no grade', entry({ serviceGrade: undefined })],

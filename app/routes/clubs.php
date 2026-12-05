@@ -24,6 +24,7 @@ function public_club(array $club): array
         'schedule' => $club['schedule'] ?? '',
         'advisor' => $club['advisor'] ?? '',
         'signupUrl' => $club['signupUrl'] ?? '',
+        'serviceHours' => !empty($club['serviceHours']),
         'createdAt' => $club['createdAt'] ?? null,
     ];
 }
@@ -82,6 +83,10 @@ function read_club_fields(?array $body): array
         'meetingTime' => $text('meetingTime'),
         'advisor' => $text('advisor'),
         'signupUrl' => Url::normalize($body['signupUrl'] ?? null),
+        // An after-school club whose members also do community service (Media
+        // Club, say) can be picked on the service hours report form. Community
+        // service clubs always can, so it is only stored for after-school ones.
+        'serviceHours' => $type === 'after-school' && in_array($body['serviceHours'] ?? null, ['true', true], true),
     ]];
 }
 

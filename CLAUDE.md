@@ -32,11 +32,23 @@ and only powers "Extract events with AI" on the School Calendar admin page.
 
 ## The PHP version (being switched to)
 
-The school wants the portal on its own PHP website, so there is a full PHP 8.6
+The school wants the portal on its own PHP website, so there is a full PHP
 port alongside the Node code (plan: `docs/php-conversion-plan.md`; the last
 Node-only state is the `node-final` tag). It uses the **same SQLite file and
 schema** and the same session cookie format, so data and sign-ins carry over.
 No framework and no Composer packages.
+
+It needs **PHP 8.4 or newer** (`request_parse_body()` is 8.4) with the
+`pdo_sqlite`, `intl`, `mbstring`, `fileinfo`, `curl`, `openssl` and `zip`
+extensions. Keep it that way: don't use anything newer than 8.4, since the
+school's hosting may not have it. That is why links are parsed by our own
+`app/WebUrl.php` rather than PHP 8.5's `Uri\WhatWg\Url`. It also runs on
+Windows: compare paths with `DIRECTORY_SEPARATOR`, and treat `C:\...` as
+absolute.
+
+Any feature added to the Node side must be ported to PHP in the same change
+until the switch-over, or the two drift apart (the `live-sync` community
+service work had to be ported after the fact).
 
 - `public/index.php` is the only entry point (`public/.htaccess` sends every
   request that isn't a plain file to it); everything else is in `app/`,

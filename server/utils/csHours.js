@@ -74,11 +74,13 @@ function initialsOf(name) {
   return String(name || '').split(/\s+/).filter(Boolean).map((w) => w[0].toUpperCase()).join('');
 }
 
-// Imported hours carry the grade written in the school's sheet; a report
-// filled in on the site gets it from its date.
+// The grade a project was done in: what the student chose on the report form,
+// else the grade written in the school's sheet for imported hours, else worked
+// out from the date (reports sent before the form asked).
 function entryGrade(entry, currentGrade, today = schoolToday()) {
+  if (entry.serviceGrade) return entry.serviceGrade;
   if (entry.grade) return entry.grade;
-  return entry.date ? gradeAtDate(currentGrade, entry.date, today) : null;
+  return entry.date && currentGrade ? gradeAtDate(currentGrade, entry.date, today) : null;
 }
 
 // Approved hours per grade (9 to 12), for the Running totals card.

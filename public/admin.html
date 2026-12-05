@@ -6,11 +6,12 @@
   <title>Admin Portal | KPIS International School</title>
   <link rel="icon" type="image/png" href="assets/favicon.png" />
   <link rel="stylesheet" href="admin.css" />
+  <link rel="stylesheet" href="service-hours.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
-<body>
+<body data-login-url="/admin">
   <!-- Admin password gate -->
   <div class="gate" id="gate">
     <form class="gate-card" id="gate-form">
@@ -100,6 +101,11 @@
             <svg viewBox="0 0 24 24" fill="none"><path d="M4 5.5H20V15.5H9L5 19V15.5H4V5.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
             <span>Student Voice</span>
             <span class="nav-badge" id="nav-voice-badge" hidden>0</span>
+          </button>
+          <button class="nav-item" data-page="hours" type="button">
+            <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="3" width="16" height="18" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M9 11L11 13L15 9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Service Hours</span>
+            <span class="nav-badge" id="nav-admin-hours-badge" hidden>0</span>
           </button>
           <button class="nav-item" data-page="security" id="nav-security" type="button" hidden>
             <svg viewBox="0 0 24 24" fill="none"><path d="M12 3L19 6V11C19 15.4 16 19.4 12 21C8 19.4 5 15.4 5 11V6L12 3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 11.5L11 13.5L15 9.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -565,6 +571,10 @@
                 <label class="field-label" for="club-signup">Sign-up link (optional)</label>
                 <input class="field-input" type="text" id="club-signup" placeholder="Google Form, sheet, etc." />
               </div>
+              <div class="form-field">
+                <label class="radio-option"><input type="checkbox" id="club-service-hours" /> Members can log community service hours with this club</label>
+                <p class="field-hint">Shows this club in the &ldquo;Who was it with?&rdquo; list on the service hours report. It stays an after-school club everywhere else.</p>
+              </div>
             </div>
           </div>
 
@@ -607,43 +617,76 @@
           <p class="empty-hint" id="club-empty-after-school">No after school clubs added yet.</p>
         </div>
       </section>
+
+      <section class="panel">
+        <h2>Club leaders</h2>
+        <p class="panel-hint">A club leader gets a My Club Events page on the student site to post their club's community service events and see who registered. They cannot change anything else.</p>
+        <form id="club-leader-form" class="create-form">
+          <div class="form-row">
+            <div class="form-field">
+              <label class="field-label" for="club-leader-club">Club</label>
+              <select class="field-input" id="club-leader-club" required></select>
+            </div>
+            <div class="form-field">
+              <label class="field-label" for="club-leader-email">Leader's school email</label>
+              <input class="field-input" type="email" id="club-leader-email" placeholder="name@kpis.ac.th" required />
+            </div>
+          </div>
+          <p class="field-error" id="club-leader-error" hidden></p>
+          <div class="form-actions"><button type="submit" class="btn primary">Add leader</button></div>
+        </form>
+        <div class="simple-list" id="club-leader-list"></div>
+        <p class="empty-hint" id="club-leader-empty">No club leaders yet.</p>
+      </section>
       </section>
 
       <section class="admin-page-section" data-section="community" hidden>
       <section class="panel">
         <h2>Community Service events &amp; opportunities</h2>
-        <p class="panel-hint">Post volunteer opportunities for clubs to recruit students. Students see these on the Community Service page.</p>
+        <p class="panel-hint">Events posted here are StuCo's own and show as hosted by the Student Council. Club leaders post their clubs' events from My Club Events on the student site; those appear in this list too. Students register on the Community Service page.</p>
 
         <form id="cs-event-form" class="archive-form">
+          <div class="form-field">
+            <label class="field-label" for="cs-event-title">Event title</label>
+            <input class="field-input" type="text" id="cs-event-title" placeholder="e.g. Beach Cleanup Day" required />
+          </div>
           <div class="form-row">
             <div class="form-field">
-              <label class="field-label" for="cs-event-title">Event title</label>
-              <input class="field-input" type="text" id="cs-event-title" placeholder="e.g. Beach Cleanup Day" required />
+              <label class="field-label" for="cs-event-day">Date</label>
+              <input class="field-input" type="date" id="cs-event-day" required />
             </div>
             <div class="form-field">
-              <label class="field-label" for="cs-event-club">Hosting club</label>
-              <input class="field-input" type="text" id="cs-event-club" list="cs-club-options" autocomplete="off" placeholder="Start typing a club name" required />
-              <datalist id="cs-club-options"></datalist>
-              <p class="club-detected" id="cs-event-club-detected" hidden></p>
+              <label class="field-label" for="cs-event-time">Time (optional)</label>
+              <input class="field-input" type="text" id="cs-event-time" maxlength="60" placeholder="e.g. 8:00 AM - 12:00 PM" />
             </div>
           </div>
           <div class="form-row">
             <div class="form-field">
-              <label class="field-label" for="cs-event-date">Date</label>
-              <input class="field-input" type="text" id="cs-event-date" placeholder="e.g. Sat, Sep 20" required />
+              <label class="field-label" for="cs-event-location">Place (optional)</label>
+              <input class="field-input" type="text" id="cs-event-location" maxlength="120" placeholder="e.g. Meet at the school gate" />
             </div>
             <div class="form-field">
-              <label class="field-label" for="cs-event-signup">Signup link (optional)</label>
-              <input class="field-input" type="text" id="cs-event-signup" placeholder="Google Form, sheet, etc." />
+              <label class="field-label" for="cs-event-spots">Spots (blank = no limit)</label>
+              <input class="field-input" type="number" id="cs-event-spots" min="1" max="1000" step="1" inputmode="numeric" placeholder="No limit" />
             </div>
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="cs-event-signup">Extra sign-up form (optional)</label>
+            <input class="field-input" type="text" id="cs-event-signup" placeholder="Google Form, sheet, etc." />
           </div>
           <div class="form-field">
             <label class="field-label" for="cs-event-description">Description</label>
             <textarea class="field-input" id="cs-event-description" rows="3" placeholder="What will volunteers do? How many are needed?" required></textarea>
           </div>
+          <div class="form-field">
+            <span class="field-label">Photos or posters (optional, up to 4)</span>
+            <div class="cs-event-images-edit" id="cs-event-images"></div>
+            <label class="btn ghost cs-event-add-images" id="cs-event-add-images"><input type="file" accept="image/*" multiple id="cs-event-image-input" />Add pictures</label>
+          </div>
+          <label class="radio-option"><input type="checkbox" id="cs-event-open" checked /> Registration is open</label>
           <p class="field-error" id="cs-event-error" hidden></p>
           <div class="form-actions">
-            <button type="submit" class="btn primary" id="cs-event-submit">Post opportunity</button>
+            <button type="submit" class="btn primary" id="cs-event-submit">Post event</button>
             <button type="button" class="btn ghost" id="cs-event-cancel-edit" hidden>Cancel edit</button>
           </div>
         </form>
@@ -849,6 +892,82 @@
       </section>
       </section>
 
+      <section class="admin-page-section" data-section="hours" hidden>
+      <section class="panel">
+        <h2>Service Hours</h2>
+        <p class="panel-hint">Every Grade 9&ndash;12 student's community service reports and progress, view only. Ms. Gia approves or declines reports on her Service Hours page on the student site.</p>
+      </section>
+      <div class="sh-root" id="sh-root" data-api="/api/admin/cs-hours" data-login="" data-targets="view" data-decide="view" data-badge="nav-admin-hours-badge">
+      <section class="sh-stats" aria-label="Summary">
+        <div class="sh-stat"><strong id="sh-stat-pending">0</strong><span>entries waiting for approval</span></div>
+        <div class="sh-stat"><strong id="sh-stat-year">0</strong><span id="sh-stat-year-label">students have 25 hours this school year</span></div>
+        <div class="sh-stat"><strong id="sh-stat-done">0</strong><span id="sh-stat-done-label">Grade 12 students have all 100 hours</span></div>
+      </section>
+
+      <div class="sh-toolbar">
+        <div class="sh-tabs" role="tablist" aria-label="Service hours views">
+          <button type="button" class="sh-tab active" role="tab" aria-selected="true" aria-controls="sh-panel-review" id="sh-tab-review" data-tab="review">To review <span class="sh-tab-count" id="sh-review-count">0</span></button>
+          <button type="button" class="sh-tab" role="tab" aria-selected="false" aria-controls="sh-panel-students" id="sh-tab-students" data-tab="students">Students</button>
+          <button type="button" class="sh-tab" role="tab" aria-selected="false" aria-controls="sh-panel-goals" id="sh-tab-goals" data-tab="goals">Requirements</button>
+        </div>
+        <a class="hrs-btn ghost sh-download" href="/api/admin/cs-hours/export.csv" download>
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4V15M12 15L7.5 10.5M12 15L16.5 10.5M5 19H19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Download spreadsheet
+        </a>
+      </div>
+
+      <section class="sh-panel" id="sh-panel-review" role="tabpanel" aria-labelledby="sh-tab-review">
+        <p class="sh-hint">Newest first. This list updates by itself. These reports are waiting for Ms. Gia to approve them.</p>
+        <div class="sh-bulk" id="sh-bulk" hidden>
+          <label class="sh-only-behind"><input type="checkbox" id="sh-select-all" /> Select all</label>
+          <button type="button" class="hrs-btn primary" id="sh-approve-selected" disabled>Approve selected</button>
+        </div>
+        <div class="sh-review-list" id="sh-review-list"></div>
+        <div class="sh-empty" id="sh-review-empty" hidden>
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12.5L10 17L19 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>All caught up. New entries appear here as students log them.</span>
+        </div>
+      </section>
+
+      <section class="sh-panel" id="sh-panel-students" role="tabpanel" aria-labelledby="sh-tab-students" hidden>
+        <div class="sh-filters">
+          <input class="hrs-input sh-search" type="search" id="sh-search" placeholder="Search by name or email" aria-label="Search students" />
+          <div class="sh-grades" id="sh-grades" role="group" aria-label="Filter by grade"></div>
+          <label class="sh-only-behind"><input type="checkbox" id="sh-behind" /> <span id="sh-behind-label">Only students under 25 hours this year</span></label>
+        </div>
+        <div class="sh-table-wrap">
+          <table class="sh-table">
+            <thead>
+              <tr><th>Student</th><th>Grade</th><th>This school year</th><th>Total toward graduation</th><th class="num">Waiting</th></tr>
+            </thead>
+            <tbody id="sh-student-rows"></tbody>
+          </table>
+        </div>
+        <p class="sh-empty-line" id="sh-students-empty" hidden>No students match.</p>
+      </section>
+
+      <section class="sh-panel" id="sh-panel-goals" role="tabpanel" aria-labelledby="sh-tab-goals" hidden>
+        <p class="sh-hint">Only approved hours count. Ms. Gia sets these numbers on her Service Hours page. The school year counts from August 1.</p>
+        <form id="sh-goals-form" class="sh-goals-form">
+          <div class="sh-goal-grid">
+            <label class="hrs-field sh-goal">
+              <span>Hours to graduate</span>
+              <span class="sh-goal-input"><input class="hrs-input" type="number" min="1" max="1000" step="0.25" inputmode="decimal" id="sh-target-total" required /><small>hours over Grades 9&ndash;12</small></span>
+            </label>
+            <label class="hrs-field sh-goal">
+              <span>Recommended per school year</span>
+              <span class="sh-goal-input"><input class="hrs-input" type="number" min="1" max="1000" step="0.25" inputmode="decimal" id="sh-target-yearly" required /><small>hours each year</small></span>
+            </label>
+          </div>
+          <p class="hrs-error" id="sh-goals-error" role="alert" hidden></p>
+          <p class="sh-saved" id="sh-goals-saved" role="status" hidden>Saved.</p>
+          <button type="submit" class="hrs-btn primary" id="sh-goals-save">Save</button>
+        </form>
+      </section>
+      </div>
+      <p class="sdg-notice">UN Sustainable Development Goal icons from <a href="https://www.un.org/sustainabledevelopment" target="_blank" rel="noopener">un.org/sustainabledevelopment</a>. The content of this publication has not been approved by the United Nations and does not reflect the views of the United Nations or its officials or Member States.</p>
+      </section>
+
       <section class="admin-page-section" data-section="security" hidden>
       <div class="sec-top">
         <div class="sec-stats">
@@ -913,6 +1032,8 @@
     </div>
   </div>
 
+  <script src="hours-shared.js"></script>
+  <script src="service-hours.js"></script>
   <script type="module" src="admin/main.js"></script>
 </body>
 </html>

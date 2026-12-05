@@ -8,6 +8,7 @@ const sr = {
   intro: $('sr-intro'),
   statusNote: $('sr-status-note'),
   title: $('sr-title'),
+  grade: $('sr-grade'),
   club: $('sr-club'),
   clubField: $('sr-club-field'),
   org: $('sr-org'),
@@ -18,7 +19,6 @@ const sr = {
   startLabel: $('sr-start-label'),
   sdgs: $('sr-sdgs'),
   need: $('sr-need'),
-  goal: $('sr-goal'),
   plannedFields: $('sr-planned-fields'),
   plannedSkip: $('sr-planned-skip'),
   invSummary: $('sr-inv-summary'),
@@ -131,39 +131,6 @@ sr.form.addEventListener('click', (e) => {
   }
 });
 
-// Phone photos are 3-5 MB and the server's storage is small, so a photo is
-// redrawn at most 1600 pixels on its longest side and saved as a JPEG before
-// it is sent: still sharp on any screen, about a tenth of the size. Redrawing
-// also drops the hidden location data phone cameras add, and turns iPhone
-// HEIC photos (where the browser can open them) into JPEGs the server accepts.
-// PDFs and GIFs are sent as they are; so is anything the browser cannot open.
-const PHOTO_MAX_SIDE = 1600;
-const PHOTO_QUALITY = 0.82;
-
-async function shrinkPhoto(file) {
-  if (!file.type.startsWith('image/') || file.type === 'image/gif') return file;
-  let bitmap;
-  try {
-    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-  } catch {
-    return file;
-  }
-  const scale = Math.min(1, PHOTO_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  const ctx = canvas.getContext('2d');
-  // A transparent PNG would otherwise turn black as a JPEG.
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', PHOTO_QUALITY));
-  if (!blob) return file;
-  const name = `${file.name.replace(/\.[^.]+$/, '') || 'photo'}.jpg`;
-  return new File([blob], name, { type: 'image/jpeg' });
-}
-
 sr.form.querySelectorAll('.sr-upload input[type="file"]').forEach((input) => {
   input.addEventListener('change', async () => {
     const files = [...input.files];
@@ -259,13 +226,13 @@ function formState() {
   return {
     with: withValue(),
     title: sr.title.value,
+    serviceGrade: Number(sr.grade.value),
     clubId: sr.club.value,
     organization: sr.org.value,
     startDate: sr.start.value,
     endDate: isMultiDay() ? sr.end.value : '',
     sdgs: checkedSdgs(),
     need: sr.need.value,
-    goal: sr.goal.value,
     planned: isPlanned(),
     investigationSummary: sr.invSummary.value,
     investigationEvidence: sr.invEvidence.value,
@@ -285,6 +252,8 @@ function formState() {
 
 function fillState(state) {
   sr.title.value = state.title || '';
+  // A grade the list does not offer (an old report, say) keeps the current grade.
+  if (state.serviceGrade && sr.grade.querySelector(`option[value="${state.serviceGrade}"]`)) sr.grade.value = String(state.serviceGrade);
   sr.form.querySelector(`input[name="sr-with"][value="${['club', 'org', 'own'].includes(state.with) ? state.with : 'club'}"]`).checked = true;
   sr.club.value = clubs.some((c) => c.id === state.clubId) ? state.clubId : '';
   sr.org.value = state.organization || '';
@@ -294,7 +263,6 @@ function fillState(state) {
   updateSpan();
   sr.sdgs.querySelectorAll('input').forEach((box) => { box.checked = (state.sdgs || []).includes(Number(box.value)); });
   sr.need.value = state.need || '';
-  sr.goal.value = state.goal || '';
   sr.form.querySelector(`input[name="sr-planned"][value="${state.planned ? 'yes' : 'no'}"]`).checked = true;
   sr.invSummary.value = state.investigationSummary || '';
   sr.invEvidence.value = state.investigationEvidence || '';
@@ -328,7 +296,7 @@ function fill(entry) {
   sr.intro.textContent = 'Saving sends this report back to Ms. Gia for approval.';
   sr.submit.textContent = 'Save and resubmit';
   if (entry.status === 'rejected' && entry.note) {
-    sr.statusNote.innerHTML = `<strong>Ms. Gia said:</strong> ${escapeHtml(entry.note)}`;
+    sr.statusNote.innerHTML = `<strong>${escapeHtml(entry.noteFrom)} said:</strong> ${escapeHtml(entry.note)}`;
     sr.statusNote.hidden = false;
   }
 }

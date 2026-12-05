@@ -61,7 +61,7 @@ function renderHoursSummary(totals, targets) {
 
 // 14-Dec-2023, the way the school's sheet writes it.
 function sheetDate(iso) {
-  if (!iso) return '\u2014';
+  if (!iso) return 'No date';
   const [y, m, d] = iso.split('-').map(Number);
   return `${d}-${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]}-${y}`;
 }
@@ -77,12 +77,12 @@ function entryHtml(entry) {
       <span class="hrs-act">${entry.isNew ? '<span class="hrs-new">New reply</span>' : ''}${escapeHtml(entry.title)}${entry.hasReport ? `<span class="hrs-chev" aria-hidden="true">${open ? '&#9650;' : '&#9660;'}</span>` : ''}</span>
       <span class="hrs-num">${escapeHtml(formatHours(entry.hours))}</span>
       <span>${escapeHtml(entry.advisorName)}</span>
-      <span class="hrs-status status-${escapeHtml(entry.status)}">${escapeHtml(HOURS_STATUS_LABEL[entry.status] || entry.status)}</span>
+      <span class="hrs-status status-${escapeHtml(entry.status)}">${escapeHtml(entry.status === 'pending' && entry.resubmitted ? 'Resubmitted, waiting' : HOURS_STATUS_LABEL[entry.status] || entry.status)}</span>
       <span>${escapeHtml(entry.approvedBy || '')}</span>
     </${tag}>
     ${open ? `<div class="hrs-detail">
       <p class="hrs-entry-sub">${escapeHtml(reportWith(entry))} &middot; ${escapeHtml(reportDates(entry))}</p>
-      ${entry.note ? `<p class="hrs-entry-note"><strong>Ms. Gia:</strong> ${escapeHtml(entry.note)}</p>` : ''}
+      ${entry.note ? `<p class="hrs-entry-note"><strong>${escapeHtml(entry.noteFrom)}:</strong> ${escapeHtml(entry.note)}</p>` : ''}
       ${reportDetailsHtml(entry)}
       ${canChange ? `<div class="hrs-entry-actions"><a class="hrs-link" href="/service-report?id=${encodeURIComponent(entry.id)}">${entry.status === 'rejected' ? 'Fix and resubmit' : 'Edit'}</a>
         <button type="button" class="hrs-link danger" data-delete="${escapeHtml(entry.id)}">Delete</button></div>` : ''}

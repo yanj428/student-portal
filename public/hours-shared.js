@@ -1,6 +1,16 @@
 // Shared by the student's My service hours card and the coordinator's
 // Service Hours page.
 
+// The student pages get escapeHtml from common.js; the admin panel does not
+// load that file, so it gets the same function here.
+if (typeof window.escapeHtml !== 'function') {
+  window.escapeHtml = (str) => {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  };
+}
+
 const HOURS_STATUS_LABEL = { pending: 'Waiting for approval', approved: 'Approved', rejected: 'Not approved' };
 
 // 2 -> "2", 2.5 -> "2.5", 1.25 -> "1.25"
@@ -31,7 +41,7 @@ async function sendHoursJson(url, method, body) {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (res.status === 401) {
-    window.location.href = '/login';
+    window.location.href = document.body.dataset.loginUrl || '/login';
     return { ok: false, data: {} };
   }
   const data = await res.json().catch(() => ({}));
@@ -43,6 +53,14 @@ function reportDates(entry) {
   if (!entry.endDate) return formatEntryDate(entry.date);
   const sameYear = entry.date.slice(0, 4) === entry.endDate.slice(0, 4);
   return `${formatEntryDate(entry.date, { withYear: !sameYear })} - ${formatEntryDate(entry.endDate)}`;
+}
+
+// "Done in Grade 10 · " before the rest of a report's details. The server
+// works the grade out (the student's answer, an imported school record, or
+// the date), so it is only missing when none of those is known.
+function reportGrade(entry) {
+  const grade = entry.grade || entry.serviceGrade;
+  return grade ? `Done in Grade ${grade} · ` : '';
 }
 
 function reportWith(entry) {
@@ -85,7 +103,6 @@ function reportDetailsHtml(entry) {
     <div class="rp">
       <div class="rp-causes">${sdgBadgesHtml(entry)}<span>${entry.sdgs.map((g) => escapeHtml(g.name)).join(', ')}</span></div>
       ${section('What is the need in the community?', paragraphs(entry.need))}
-      ${section('What is the goal for the project?', paragraphs(entry.goal))}
       ${entry.planned ? section('Investigation summary', paragraphs(entry.investigationSummary)) : ''}
       ${entry.planned && entry.investigationEvidence ? section('Investigation evidence', paragraphs(entry.investigationEvidence)) : ''}
       ${entry.planned ? section('Planning summary', paragraphs(entry.planningSummary)) : ''}
@@ -96,4 +113,48 @@ function reportDetailsHtml(entry) {
       ${section('Hours by task', tasks)}
       ${section('Advisor', paragraphs([entry.advisorName, entry.advisorContact].filter(Boolean).join(' - ')))}
     </div>`;
+}
+
+// Phone photos are 3-5 MB and the server's storage is small, so a photo is
+// redrawn at most 1600 pixels on its longest side and saved as a JPEG before
+// it is sent: still sharp on any screen, about a tenth of the size. Redrawing
+// also drops the hidden location data phone cameras add, and turns iPhone
+// HEIC photos (where the browser can open them) into JPEGs the server accepts.
+// PDFs and GIFs are sent as they are; so is anything the browser cannot open.
+const PHOTO_MAX_SIDE = 1600;
+const PHOTO_QUALITY = 0.82;
+
+async function shrinkPhoto(file) {
+  if (!file.type.startsWith('image/') || file.type === 'image/gif') return file;
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  } catch {
+    return file;
+  }
+  const scale = Math.min(1, PHOTO_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const ctx = canvas.getContext('2d');
+  // A transparent PNG would otherwise turn black as a JPEG.
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', PHOTO_QUALITY));
+  if (!blob) return file;
+  const name = `${file.name.replace(/\.[^.]+$/, '') || 'photo'}.jpg`;
+  return new File([blob], name, { type: 'image/jpeg' });
+}
+
+// A picture chosen but not uploaded yet, as a data: address for its preview.
+// (The site's Content-Security-Policy allows data: images but not blob: ones.)
+function previewOf(file) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => resolve('');
+    reader.readAsDataURL(file);
+  });
 }

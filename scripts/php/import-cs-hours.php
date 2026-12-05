@@ -6,10 +6,13 @@
 //   php scripts/php/import-cs-hours.php "path/to/workbook.xlsx" --apply   (writes to the database)
 //   --date-fix "8-Aug-0205=2025-08-08"                                    (repeatable: a date typed wrongly in the sheet)
 //   --id-fix 241920=20241920                                              (repeatable: an ID typed wrongly on a tab)
+//   --tab-id "Darren=20231701"                                            (repeatable: the right ID for one tab, when
+//                                                                          the tab was copied and still has another student's ID)
 //
 // A tab belongs to the account <ID number>@kpis.ac.th (the ID is on the tab).
-// Tabs with no matching account are listed and skipped. Running it again is
-// safe: a row that was already imported is not added twice.
+// Tabs with no matching account are listed and skipped. Two tabs with the same
+// ID stop the import, so one student's hours never land on another. Running it
+// again is safe: a row that was already imported is not added twice.
 
 require dirname(__DIR__, 2) . '/app/bootstrap.php';
 
@@ -84,10 +87,16 @@ function read_tab(array $sheet, array $fixes): array
     $name = '';
     $id = '';
     $activities = [];
+    $noHours = [];
     foreach ($sheet['rows'] as ['number' => $number, 'cells' => $cells]) {
         if (($cells['H'] ?? '') === 'Student name:') $name = $cells['I'] ?? '';
         if (($cells['H'] ?? '') === 'ID Number:') $id = isset($cells['I']) ? (string) round((float) $cells['I']) : '';
-        if ($number === 1 || empty($cells['C']) || !((float) ($cells['D'] ?? 0) > 0)) continue;
+        if ($number === 1 || empty($cells['C'])) continue;
+        // An activity written down with no hours yet is left out, but listed.
+        if (!((float) ($cells['D'] ?? 0) > 0)) {
+            if (mb_strlen(trim($cells['C'])) > 1) $noHours[] = "row $number \"" . trim($cells['C']) . '"';
+            continue;
+        }
         $activities[] = [
             'row' => $number,
             'date' => iso_date($cells['A'] ?? '', $fixes),
@@ -98,7 +107,7 @@ function read_tab(array $sheet, array $fixes): array
             'initials' => strtoupper(trim($cells['F'] ?? '')),
         ];
     }
-    return ['sheet' => $sheet['name'], 'name' => $name, 'id' => $id, 'activities' => $activities];
+    return ['sheet' => $sheet['name'], 'name' => $name, 'id' => $id, 'activities' => $activities, 'noHours' => $noHours];
 }
 
 // ---- Main ----
@@ -108,16 +117,18 @@ $file = null;
 $apply = false;
 $fixes = [];
 $idFixes = [];
+$tabIds = [];
+$pairOptions = ['--date-fix' => &$fixes, '--id-fix' => &$idFixes, '--tab-id' => &$tabIds];
 for ($i = 0; $i < count($args); $i++) {
     if ($args[$i] === '--apply') $apply = true;
-    elseif ($args[$i] === '--date-fix' || $args[$i] === '--id-fix') {
-        [$from, $to] = array_pad(explode('=', $args[++$i] ?? '', 2), 2, '');
-        if ($args[$i - 1] === '--date-fix') $fixes[$from] = $to;
-        else $idFixes[$from] = $to;
+    elseif (isset($pairOptions[$args[$i]])) {
+        [$from, $to] = array_pad(explode('=', $args[$i + 1] ?? '', 2), 2, '');
+        $pairOptions[$args[$i]][$from] = $to;
+        $i++;
     } elseif (!str_starts_with($args[$i], '--')) $file = $args[$i];
 }
 if (!$file) {
-    fwrite(STDERR, "Usage: php scripts/php/import-cs-hours.php <workbook.xlsx> [--apply] [--date-fix \"8-Aug-0205=2025-08-08\"]\n");
+    fwrite(STDERR, "Usage: php scripts/php/import-cs-hours.php <workbook.xlsx> [--apply] [--date-fix \"8-Aug-0205=2025-08-08\"] [--tab-id \"Darren=20231701\"]\n");
     exit(1);
 }
 
@@ -125,7 +136,19 @@ $tabs = [];
 foreach (read_workbook($file) as $sheet) {
     if (in_array($sheet['name'], ['Instructions', 'Sample'], true)) continue;
     $tab = read_tab($sheet, $fixes);
+    if (isset($tabIds[$tab['sheet']])) $tab['id'] = $tabIds[$tab['sheet']];
     if ($tab['activities']) $tabs[] = $tab;
+}
+
+// A tab copied from another student's and never given its own ID would put
+// its hours on that student (and its rows would clash with theirs).
+$sheetsById = [];
+foreach ($tabs as $tab) $sheetsById[$tab['id']][] = $tab['sheet'];
+$shared = array_filter($sheetsById, fn($sheets, $id) => $id !== '' && count($sheets) > 1, ARRAY_FILTER_USE_BOTH);
+if ($shared) {
+    foreach ($shared as $id => $sheets) fwrite(STDERR, 'Tabs ' . implode(' and ', $sheets) . " have the same ID number ($id).\n");
+    fwrite(STDERR, "Nothing was imported. Give the right ID with --tab-id \"<tab name>=<ID number>\".\n");
+    exit(1);
 }
 
 $all = Db::read('csHours');
@@ -153,6 +176,7 @@ foreach ($tabs as $tab) {
     $undated = count(array_filter($fresh, fn($a) => $a['date'] === ''));
     echo "+ {$tab['sheet']}: " . count($fresh) . ' new of ' . count($tab['activities']) . ' activities, '
         . CsHours::round2(array_sum(array_column($fresh, 'hours'))) . ' hours' . ($undated ? ", $undated with no date" : '') . "\n";
+    if ($tab['noHours']) echo '  left out (no hours in the sheet): ' . implode(', ', $tab['noHours']) . "\n";
 }
 
 echo "\n" . count($added) . ' activities (' . CsHours::round2(array_sum(array_column($added, 'hours'))) . ' hours) for '

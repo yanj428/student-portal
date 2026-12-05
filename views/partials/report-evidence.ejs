@@ -1,0 +1,5 @@
+<% if (photos.length || files.length || links.length) { %>
+<h2><%= title %></h2>
+<% if (photos.length) { %><div class="photos"><% photos.forEach((f) => { %><img src="<%= f.url %>" alt="<%= f.name %>" /><% }) %></div><% } %>
+<% if (files.length || links.length) { %><ul class="refs"><% files.forEach((f) => { %><li><%= f.name %> (file on the portal)</li><% }); links.forEach((l) => { %><li><%= l %></li><% }) %></ul><% } %>
+<% } %>

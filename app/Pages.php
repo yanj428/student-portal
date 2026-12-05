@@ -19,6 +19,8 @@ final class Pages
         '/service-report' => 'service-report',
         // Only the coordinator has this page.
         '/service-hours' => 'service-hours',
+        // Club leaders post and manage their club's community service events here.
+        '/club-events' => 'club-events',
     ];
 
     // The page for this request, or null when it isn't one of these pages.
@@ -35,10 +37,18 @@ final class Pages
         // Anyone else who follows a link to these lands on Community Service.
         if ($view === 'service-report' && !$logsHours) return Response::redirect('/community-service');
         if ($view === 'service-hours' && !$student['csCoordinator']) return Response::redirect('/community-service');
+        $ledClubs = self::ledClubs($student['id']);
+        if ($view === 'club-events' && !$ledClubs) return Response::redirect('/community-service');
 
-        $vars = ['student' => $student, 'navBadges' => CsHours::navBadges($row, Db::read('csHours')), 'logsHours' => $logsHours];
+        $vars = ['student' => $student, 'navBadges' => CsHours::navBadges($row, Db::read('csHours')), 'logsHours' => $logsHours, 'ledClubs' => $ledClubs];
         if ($view === 'home') $vars['homeLayout'] = HomeLayout::resolve(Db::getHomeLayout($student['id']));
         return Response::html(View::render("pages/$view", $vars));
+    }
+
+    // Club leaders get a My Club Events page for posting their club's events.
+    public static function ledClubs(string $studentId): array
+    {
+        return array_map(fn($c) => ['id' => $c['id'], 'name' => $c['name']], ServiceEvents::ledClubs($studentId));
     }
 
     // Gates a page before any HTML is sent: to the sign-in page without a

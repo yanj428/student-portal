@@ -14,7 +14,7 @@ These decide a few parts of the build, so they need answers first.
 
 | # | Question | Why it matters |
 |---|---|---|
-| 1 | Which PHP version? (8.1 or newer needed) | The code is written for modern PHP. |
+| 1 | Which PHP version? (8.4 or newer needed), and are the `pdo_sqlite`, `intl`, `mbstring`, `fileinfo`, `curl`, `openssl` and `zip` extensions on? | The code uses PHP 8.4 features and these extensions. |
 | 2 | Can the site use **SQLite** (the `pdo_sqlite` extension), or must it use **MySQL**? | SQLite means the data moves by copying one file. MySQL adds a conversion step (about one extra day). |
 | 3 | Apache or Nginx? Does it read `.htaccess` files? | Needed for clean addresses (`/clubs`) and to block access to private files. |
 | 4 | Can files be placed **outside** the public web folder (`public_html`)? | The database and students' evidence photos must never be downloadable by URL. |
@@ -50,7 +50,7 @@ These decide a few parts of the build, so they need answers first.
 
 ## How it's tested
 
-- The project has 212 automated checks today. They test the site by sending it real requests.
+- The project has 224 automated checks today. They test the site by sending it real requests.
 - The same checks will be pointed at the PHP version. **The PHP version is only finished when all of them pass.** This is the main protection against something being quietly missed.
 - Then a hands-on check of every page as a student, a coordinator and an admin, on a laptop and a phone.
 
@@ -77,11 +77,13 @@ These decide a few parts of the build, so they need answers first.
 | 2 | Student and admin login, accounts, admin panel endpoints | 1 day |
 | 3 | Content: clubs, calendar, lunch, slides, council, quick links, Student Voice, home layout | 1 day |
 | 4 | Community service hours: reports, evidence, approvals, export, importer | 1 day |
-| 5 | Page templates; run all 212 checks until they pass; hands-on checks | 1 day |
+| 5 | Page templates; run all the checks until they pass; hands-on checks | 1 day |
 | 6 | Put it on the school's server at the test address; copy the live data; final checks with Ms. Gia and an admin | ½ day |
 | 7 | Switch: announce a short pause, copy the latest data, point the address to the PHP site | 1 hour |
 
 **Progress (4 Dec 2026):** phases 1 to 5 are done on this computer with PHP 8.6. All 212 checks pass against the PHP version, and a hands-on run (sign in, home page, logging hours with a photo, approving them, the admin panel) worked with throwaway accounts. Phase 0's questions for IT are still open, and phases 6 and 7 need the school's server.
+
+**Progress (5 Dec 2026):** the community service features added to the live site after the port (event registration, club leaders and My Club Events, the grade question, resubmitted reports, per-student hour targets, the report to sign, the hours importer fixes) are now in the PHP version too. It runs on PHP 8.4 (no longer needs 8.6) and on Windows. All 224 checks pass against both versions, and a hands-on run as a club leader, a student, the coordinator and an admin worked with throwaway accounts.
 
 About **5 to 7 working days** in total, plus however long IT takes to answer and set things up. MySQL instead of SQLite adds about a day.
 

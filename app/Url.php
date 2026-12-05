@@ -8,17 +8,15 @@
 // pass allowHttp for the few fields (Quick Links, evidence links) where a
 // plain http:// link is a real, legitimate case.
 //
-// Parsed with PHP's WHATWG URL class, the same standard as Node's `new URL`,
-// so a link is accepted, rejected and rewritten exactly as before.
-
-use Uri\WhatWg\Url as WhatWgUrl;
+// Parsed by WebUrl, which follows the same standard as Node's `new URL`,
+// so a link is accepted, rejected and rewritten the same way as in Node.
 
 final class Url
 {
-    private static function parse(mixed $value): ?WhatWgUrl
+    private static function parse(mixed $value): ?WebUrl
     {
         if (!is_string($value) || trim($value) === '') return null;
-        return WhatWgUrl::parse(trim($value));
+        return WebUrl::parse(trim($value));
     }
 
     private static function isHttpsUrl(mixed $value, bool $allowHttp): bool

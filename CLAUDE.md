@@ -32,11 +32,23 @@ and only powers "Extract events with AI" on the School Calendar admin page.
 
 ## The PHP version (being switched to)
 
-The school wants the portal on its own PHP website, so there is a full PHP 8.6
+The school wants the portal on its own PHP website, so there is a full PHP
 port alongside the Node code (plan: `docs/php-conversion-plan.md`; the last
 Node-only state is the `node-final` tag). It uses the **same SQLite file and
 schema** and the same session cookie format, so data and sign-ins carry over.
 No framework and no Composer packages.
+
+It needs **PHP 8.4 or newer** (`request_parse_body()` is 8.4) with the
+`pdo_sqlite`, `intl`, `mbstring`, `fileinfo`, `curl`, `openssl` and `zip`
+extensions. Keep it that way: don't use anything newer than 8.4, since the
+school's hosting may not have it. That is why links are parsed by our own
+`app/WebUrl.php` rather than PHP 8.5's `Uri\WhatWg\Url`. It also runs on
+Windows: compare paths with `DIRECTORY_SEPARATOR`, and treat `C:\...` as
+absolute.
+
+Any feature added to the Node side must be ported to PHP in the same change
+until the switch-over, or the two drift apart (the `live-sync` community
+service work had to be ported after the fact).
 
 - `public/index.php` is the only entry point (`public/.htaccess` sends every
   request that isn't a plain file to it); everything else is in `app/`,
@@ -117,6 +129,25 @@ they are in `DATA_DIR/cs-evidence/` and only served through
 `GET /api/cs-hours/evidence/:id`, which checks the viewer is the uploader or
 the coordinator. The report form shrinks photos in the browser before upload
 (the Fly volume is only 1 GB).
+
+`/report-to-sign?id=` (coordinator only, "Download to sign" on Service Hours)
+lays one report out on A4 with a signature line; the browser's print window
+saves it as a PDF. It says "Community Service Coordinator", never a person's
+name, because the person can change each year.
+
+### Community service events and club leaders
+
+Events (`csEvents`) are posted by StuCo in the admin panel (stored with
+`host: 'stuco'`, shown as hosted by the Student Council with the crest) or by
+club leaders from `/club-events` (`postedBy: 'leader'`). An admin makes an
+account a leader of a club (`clubLeaders`, Clubs -> Club leaders). Every event
+has a real `eventDay`, optional time, place, spots and up to 4 pictures in
+`uploads/event-images`. Students register on Community Service -> Events
+(`csEventRegistrations`); the club's leaders, the coordinator and admins see
+who registered. Dated events also appear on the Upcoming Events calendar
+(`server/utils/serviceEvents.js`) in their own Community Service colour.
+Posting events while testing locally rewrites `server/seed/content.json`
+(csEvents is seed-synced): restore it with `git checkout` before committing.
 
 ## Security patterns already in place — don't relax without a reason
 

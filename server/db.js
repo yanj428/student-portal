@@ -271,6 +271,12 @@ function removeStudent(id) {
   const hours = csHours.read();
   const keptHours = hours.filter((entry) => entry.studentId !== id);
   if (keptHours.length !== hours.length) csHours.write(keptHours);
+  const targets = csStudentTargets.read();
+  if (targets.some((t) => t.id === id)) csStudentTargets.write(targets.filter((t) => t.id !== id));
+  const registrations = csEventRegistrations.read();
+  if (registrations.some((r) => r.studentId === id)) csEventRegistrations.write(registrations.filter((r) => r.studentId !== id));
+  const leads = clubLeaders.read();
+  if (leads.some((l) => l.studentId === id)) clubLeaders.write(leads.filter((l) => l.studentId !== id));
   return db.prepare('DELETE FROM students WHERE id = ?').run(id).changes > 0;
 }
 
@@ -533,6 +539,14 @@ const csResources = jsonCollection('csResources');
 // targets belong to whichever deployment the coordinator set them on.
 const csHours = jsonCollection('csHours');
 const csHourTargets = jsonCollection('csHourTargets');
+// A student's own hours-to-graduate when it differs from the school's (someone
+// who joined in Grade 10 needs 75, say), keyed by student id.
+const csStudentTargets = jsonCollection('csStudentTargets');
+// Who registered for which community service event, and which accounts lead
+// which clubs (they post their club's events). Both are about accounts, so
+// neither feeds the content seed.
+const csEventRegistrations = jsonCollection('csEventRegistrations');
+const clubLeaders = jsonCollection('clubLeaders');
 // The photos and PDFs attached to service reports: who uploaded each one and
 // whether a saved report uses it (the files themselves are in cs-evidence/).
 const csEvidence = jsonCollection('csEvidence');
@@ -555,6 +569,20 @@ const DEFAULT_CS_RESOURCES = [
     csResources.write(DEFAULT_CS_RESOURCES.map((r) => ({ id: crypto.randomUUID(), title: r.title, url: r.url, createdAt: now })));
   }
   db.prepare("INSERT INTO app_flags (name) VALUES ('csResourcesDefaults')").run();
+})();
+
+// Media Club is an after-school club whose members also log community service
+// hours, so it starts out marked that way (the user asked for this when the
+// report form was added). Done once: if an admin later unticks it, it stays
+// unticked. Waits until a club with that name exists.
+(function markMediaClubForServiceHours() {
+  if (db.prepare("SELECT 1 FROM app_flags WHERE name = 'mediaClubServiceHours'").get()) return;
+  const all = clubs.read();
+  const media = all.find((c) => c.type === 'after-school' && String(c.name).trim().toLowerCase() === 'media club');
+  if (!media) return;
+  media.serviceHours = true;
+  clubs.write(all);
+  db.prepare("INSERT INTO app_flags (name) VALUES ('mediaClubServiceHours')").run();
 })();
 
 // Only these collections (public site content, not accounts or the private
@@ -624,6 +652,12 @@ module.exports = {
   writeCsHours: csHours.write,
   readCsHourTargets: csHourTargets.read,
   writeCsHourTargets: csHourTargets.write,
+  readCsStudentTargets: csStudentTargets.read,
+  writeCsStudentTargets: csStudentTargets.write,
+  readCsEventRegistrations: csEventRegistrations.read,
+  writeCsEventRegistrations: csEventRegistrations.write,
+  readClubLeaders: clubLeaders.read,
+  writeClubLeaders: clubLeaders.write,
   readCsEvidence: csEvidence.read,
   writeCsEvidence: csEvidence.write,
 

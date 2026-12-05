@@ -103,7 +103,7 @@ return function (App $app): void {
 
     // Past events are kept so the calendar shows the whole year; the home page
     // asks for upcoming ones only.
-    $list = function (Request $req) {
+    $list = function (Request $req): array {
         $items = Db::read('calendarEvents');
         usort($items, function ($a, $b) {
             [$aStart, $aEnd] = CalendarDates::span($a);
@@ -114,10 +114,19 @@ return function (App $app): void {
             $today = CalendarDates::todayAtSchool();
             $items = array_values(array_filter($items, fn($e) => CalendarDates::compare(CalendarDates::span($e)[1], $today) >= 0));
         }
-        return Response::json(['calendarEvents' => array_map('public_calendar_event', $items), 'categories' => CalendarDates::CATEGORIES]);
+        return array_map('public_calendar_event', $items);
     };
-    $app->get('/api/calendar-events', [Auth::class, 'requireActiveStudent'], $list);
-    $app->get('/api/admin/calendar-events', $admin, $list);
+    // Students' calendar also shows community service events that have a date,
+    // in their own colour, linking to where students register. (The admin list
+    // is only the calendar's own events, which are what admins edit there.)
+    $app->get('/api/calendar-events', [Auth::class, 'requireActiveStudent'], function (Request $req) use ($list) {
+        $todayIso = CalendarDates::toIso(CalendarDates::todayAtSchool());
+        $service = array_filter(ServiceEvents::forCalendar(), fn($e) => empty($req->query['upcoming']) || $e['endDate'] >= $todayIso);
+        $all = [...$list($req), ...$service];
+        usort($all, fn($a, $b) => strcmp($a['startDate'], $b['startDate']) ?: strcmp($a['endDate'], $b['endDate']));
+        return Response::json(['calendarEvents' => $all, 'categories' => [...CalendarDates::CATEGORIES, ServiceEvents::CATEGORY]]);
+    });
+    $app->get('/api/admin/calendar-events', $admin, fn(Request $req) => Response::json(['calendarEvents' => $list($req), 'categories' => CalendarDates::CATEGORIES]));
 
     $app->post('/api/admin/calendar-events', $admin, function (Request $req) {
         $read = read_calendar_fields($req->body);

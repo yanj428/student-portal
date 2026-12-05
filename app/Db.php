@@ -145,6 +145,24 @@ final class Db
 
         self::syncFirstAdminPassword();
         self::ensureDefaultCsResources();
+        self::markMediaClubForServiceHours();
+    }
+
+    // Media Club is an after-school club whose members also log community
+    // service hours, so it starts out marked that way. Done once: if an admin
+    // later unticks it, it stays unticked. Waits until a club with that name exists.
+    private static function markMediaClubForServiceHours(): void
+    {
+        if (self::one("SELECT 1 AS x FROM app_flags WHERE name = 'mediaClubServiceHours'")) return;
+        $all = self::read('clubs');
+        foreach ($all as $i => $club) {
+            if (($club['type'] ?? null) === 'after-school' && strtolower(trim((string) ($club['name'] ?? ''))) === 'media club') {
+                $all[$i]['serviceHours'] = true;
+                self::write('clubs', $all);
+                self::run("INSERT INTO app_flags (name) VALUES ('mediaClubServiceHours')");
+                return;
+            }
+        }
     }
 
     private static function ensureColumn(string $table, string $column, string $ddl): bool
@@ -297,6 +315,12 @@ final class Db
         $hours = self::read('csHours');
         $kept = array_values(array_filter($hours, fn($e) => ($e['studentId'] ?? null) !== $id));
         if (count($kept) !== count($hours)) self::write('csHours', $kept);
+        // Their own hours target, event registrations and club leader roles go too.
+        foreach (['csStudentTargets' => 'id', 'csEventRegistrations' => 'studentId', 'clubLeaders' => 'studentId'] as $collection => $field) {
+            $items = self::read($collection);
+            $kept = array_values(array_filter($items, fn($e) => ($e[$field] ?? null) !== $id));
+            if (count($kept) !== count($items)) self::write($collection, $kept);
+        }
         return self::run('DELETE FROM students WHERE id = ?', [$id])->rowCount() > 0;
     }
 

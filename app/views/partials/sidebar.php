@@ -57,14 +57,22 @@
           <span>Community Service</span>
 <?php if ($badges['replies']): ?>          <span class="nav-badge" title="New replies from Ms. Gia"><?= e($badges['replies']) ?><span class="sr-only"> new</span></span>
 <?php endif ?>        </a>
+<?php if (!empty($ledClubs)): ?>
+        <a href="/club-events" class="nav-item<?= $activePage === 'club-events' ? ' active' : '' ?>" data-page="club-events">
+          <span class="nav-icon">
+            <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="17" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 9H21M8 2V5M16 2V5M12 12.5V17.5M9.5 15H14.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </span>
+          <span>My Club Events</span>
+        </a>
+<?php endif ?>
 <?php if ($student['csCoordinator']): ?>
         <a href="/service-hours" class="nav-item<?= $activePage === 'service-hours' ? ' active' : '' ?>" data-page="service-hours">
           <span class="nav-icon">
             <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="3" width="16" height="18" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M9 11L11 13L15 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </span>
           <span>Service Hours</span>
-<?php if ($badges['waiting']): ?>          <span class="nav-badge" title="Reports waiting for approval"><?= e($badges['waiting']) ?><span class="sr-only"> waiting</span></span>
-<?php endif ?>        </a>
+          <span class="nav-badge" id="nav-hours-badge" title="Reports waiting for approval"<?= $badges['waiting'] ? '' : ' hidden' ?>><?= e($badges['waiting']) ?></span>
+        </a>
 <?php endif ?>
         <a href="/student-voice" class="nav-item<?= $activePage === 'student-voice' ? ' active' : '' ?>" data-page="student-voice">
           <span class="nav-icon">

@@ -138,7 +138,7 @@ final class App
         if ($tryHtml && !preg_match('/\.[a-z0-9]+$/i', $relative)) $candidates[] = $baseReal . $relative . '.html';
         foreach ($candidates as $candidate) {
             $real = realpath($candidate);
-            if ($real === false || !is_file($real) || !str_starts_with($real, $baseReal . '/')) continue;
+            if ($real === false || !is_file($real) || !str_starts_with($real, $baseReal . DIRECTORY_SEPARATOR)) continue;
             // The PHP entry files and server settings are never sent as files.
             $name = basename($real);
             if ($name[0] === '.' || str_ends_with($name, '.php')) return null;

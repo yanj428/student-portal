@@ -1,5 +1,20 @@
-// The community service coordinator's Service Hours page: the review queue,
-// every Grade 9-12 student's progress, and the hour requirements.
+// Service Hours: the review queue, every Grade 9-12 student's progress, and
+// the hour requirements. Used on the coordinator's page on the student site and
+// in the admin panel's Service Hours section; #sh-root says which:
+//   data-api     the review endpoint (decisions go to <api>/<id>/approve etc.)
+//   data-login   where to go when the sign-in has run out
+//   data-targets "edit" if this viewer may change the hour requirements
+//   data-badge   id of the menu badge showing how many reports wait
+//   data-decide  "view" where reports can be read but not approved (StuCo)
+
+(function () {
+const root = document.getElementById('sh-root');
+if (!root) return;
+const API = root.dataset.api;
+// An empty data-login (the admin panel) means: leave it to the page's own sign-in screen.
+const LOGIN = root.dataset.login === undefined ? '/login' : root.dataset.login;
+const CAN_SET_TARGETS = root.dataset.targets === 'edit';
+const CAN_DECIDE = root.dataset.decide !== 'view';
 
 const sh = {
   statPending: document.getElementById('sh-stat-pending'),
@@ -38,23 +53,24 @@ const shSelected = new Set();
 // Notes typed but not sent yet, kept by report so redrawing a list (opening a
 // full report, say) never wipes what the coordinator was writing.
 const shNotes = new Map();
-document.querySelector('.main').addEventListener('input', (e) => {
+root.addEventListener('input', (e) => {
   if (e.target.classList.contains('sh-note')) shNotes.set(e.target.dataset.id, e.target.value);
 });
 
 function reportToggle(entry) {
   if (!entry.hasReport) return '';
   const open = shOpenReports.has(entry.id);
-  return `<button type="button" class="hrs-link sh-read" data-report="${escapeHtml(entry.id)}" aria-expanded="${open}">${open ? 'Hide full report' : 'Read full report'}</button>
+  return `<div class="sh-report-links"><button type="button" class="hrs-link sh-read" data-report="${escapeHtml(entry.id)}" aria-expanded="${open}">${open ? 'Hide full report' : 'Read full report'}</button>
+    ${CAN_DECIDE ? `<a class="hrs-link sh-sign" href="/report-to-sign?id=${encodeURIComponent(entry.id)}&amp;print=1" target="_blank" rel="noopener">Download to sign</a>` : ''}</div>
     ${open ? reportDetailsHtml(entry) : ''}`;
 }
 
 const studentsById = () => new Map(shData.students.map((s) => [s.id, s]));
 
 // ---- Tabs ----
-document.querySelectorAll('.sh-tab').forEach((tab) => {
+root.querySelectorAll('.sh-tab').forEach((tab) => {
   tab.addEventListener('click', () => {
-    document.querySelectorAll('.sh-tab').forEach((t) => {
+    root.querySelectorAll('.sh-tab').forEach((t) => {
       const active = t === tab;
       t.classList.toggle('active', active);
       t.setAttribute('aria-selected', String(active));
@@ -65,7 +81,7 @@ document.querySelectorAll('.sh-tab').forEach((tab) => {
 
 // ---- Summary ----
 function renderStats() {
-  const { total, yearly } = shData.targets;
+  const { yearly } = shData.targets;
   const pending = shData.entries.filter((e) => e.status === 'pending');
   const seniors = shData.students.filter((s) => s.gradeNumber === 12);
   sh.statPending.textContent = pending.length;
@@ -73,13 +89,37 @@ function renderStats() {
   sh.reviewCount.hidden = pending.length === 0;
   sh.statYear.textContent = `${shData.students.filter((s) => s.approvedThisYear >= yearly).length} / ${shData.students.length}`;
   sh.statYearLabel.textContent = `students have ${formatHours(yearly)} hours this school year`;
-  sh.statDone.textContent = `${seniors.filter((s) => s.approved >= total).length} / ${seniors.length}`;
-  sh.statDoneLabel.textContent = `Grade 12 students have all ${formatHours(total)} hours`;
+  sh.statDone.textContent = `${seniors.filter((s) => s.approved >= s.target).length} / ${seniors.length}`;
+  sh.statDoneLabel.textContent = 'Grade 12 students have all the hours they need';
   sh.behindLabel.textContent = `Only students under ${formatHours(yearly)} hours this year`;
+  const badge = root.dataset.badge && document.getElementById(root.dataset.badge);
+  if (badge) {
+    badge.textContent = pending.length;
+    badge.hidden = pending.length === 0;
+  }
 }
 
 // ---- Review queue ----
+// A report the student fixed and sent again after it was not approved. The tag
+// only shows while it waits; the earlier feedback reminds the coordinator what
+// she asked for.
+function resubmittedTag(entry) {
+  if (!entry.resubmitted || entry.status !== 'pending') return '';
+  const times = entry.resubmissions > 1 ? ` (${ordinal(entry.resubmissions)} time)` : '';
+  return `<span class="sh-resub">Resubmitted${times}</span>`;
+}
+
+function ordinal(n) {
+  const end = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th');
+  return `${n}${end}`;
+}
+
+function earlierFeedback(entry) {
+  if (!entry.resubmitted || entry.status !== 'pending' || !entry.previousNote) return '';
+  return `<p class="sh-prev-note"><strong>${CAN_DECIDE ? 'Your' : "Ms. Gia's"} earlier feedback:</strong> ${escapeHtml(entry.previousNote)}</p>`;
+}
 function decisionButtons(entry) {
+  if (!CAN_DECIDE) return '';
   return `
     <div class="sh-decide">
       <label class="sr-only" for="sh-note-${escapeHtml(entry.id)}">Note to the student (optional)</label>
@@ -95,11 +135,11 @@ function renderReview() {
   const students = studentsById();
   const pending = shData.entries
     .filter((e) => e.status === 'pending')
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    .sort((a, b) => b.sentAt.localeCompare(a.sentAt));
   sh.reviewEmpty.hidden = pending.length > 0;
   const pendingIds = new Set(pending.map((e) => e.id));
   [...shSelected].forEach((id) => { if (!pendingIds.has(id)) shSelected.delete(id); });
-  sh.bulk.hidden = pending.length < 2;
+  sh.bulk.hidden = !CAN_DECIDE || pending.length < 2;
   updateBulk(pending.length);
   sh.reviewList.innerHTML = pending
     .map((entry) => {
@@ -107,11 +147,12 @@ function renderReview() {
       return `
       <article class="sh-review-card${shSelected.has(entry.id) ? ' selected' : ''}">
         <div class="sh-review-top">
-          <label class="sh-pick"><input type="checkbox" data-pick="${escapeHtml(entry.id)}"${shSelected.has(entry.id) ? ' checked' : ''} /><span class="sr-only">Select ${escapeHtml(entry.title)}</span></label>
+          ${CAN_DECIDE ? `<label class="sh-pick"><input type="checkbox" data-pick="${escapeHtml(entry.id)}"${shSelected.has(entry.id) ? ' checked' : ''} /><span class="sr-only">Select ${escapeHtml(entry.title)}</span></label>` : ''}
           <div class="sh-review-main">
             <p class="sh-review-name">${escapeHtml(student.fullName)} <span class="sh-grade-pill">${escapeHtml(student.gradeLabel)}</span></p>
-            <p class="sh-review-activity">${escapeHtml(entry.title)}</p>
-            <p class="sh-review-sub">${escapeHtml(reportWith(entry))} &middot; ${escapeHtml(reportDates(entry))} &middot; sent ${escapeHtml(formatEntryDate(entry.createdAt.slice(0, 10)))}</p>
+            <p class="sh-review-activity">${resubmittedTag(entry)}${escapeHtml(entry.title)}</p>
+            <p class="sh-review-sub">${escapeHtml(reportGrade(entry))}${escapeHtml(reportWith(entry))} &middot; ${escapeHtml(reportDates(entry))} &middot; ${entry.resubmitted ? 'resubmitted' : 'sent'} ${escapeHtml(formatEntryDate(entry.sentAt.slice(0, 10)))}</p>
+            ${earlierFeedback(entry)}
             ${sdgBadgesHtml(entry)}
           </div>
           <span class="sh-review-hours">${escapeHtml(hoursWord(entry.hours))}</span>
@@ -150,7 +191,7 @@ sh.approveSelected.addEventListener('click', async () => {
   if (!items.length || !confirm(`Approve ${items.length} ${items.length === 1 ? 'report' : 'reports'}? Each student sees the note you typed on their report, if any.`)) return;
   sh.approveSelected.disabled = true;
   try {
-    const { ok, data } = await sendHoursJson('/api/cs-hours/review/approve-many', 'POST', { items });
+    const { ok, data } = await sendHoursJson(`${API}/approve-many`, 'POST', { items });
     if (!ok) alert(data.error || 'Could not approve the reports.');
     else items.forEach(({ id }) => { shSelected.delete(id); shNotes.delete(id); });
   } catch {
@@ -184,17 +225,36 @@ function progressCell(hours, target) {
   return `<div class="sh-progress-cell"><div class="hrs-progress${done ? ' done' : ''}"><div class="hrs-progress-bar" data-percent="${percent}"></div></div><span>${escapeHtml(formatHours(hours))} / ${escapeHtml(formatHours(target))}</span></div>`;
 }
 
+// How many hours this student needs to graduate. The coordinator can give a
+// student their own number (75 for someone who joined in Grade 10, say);
+// everyone else sees it.
+function targetHtml(student) {
+  const school = formatHours(shData.targets.total);
+  if (!CAN_SET_TARGETS) {
+    return student.customTarget
+      ? `<p class="sh-target-note">Needs <strong>${escapeHtml(formatHours(student.target))} hours</strong> to graduate (set by Ms. Gia; the school's number is ${escapeHtml(school)}).</p>`
+      : '';
+  }
+  return `
+    <div class="sh-target" data-target-for="${escapeHtml(student.id)}">
+      <label class="sh-target-label" for="sh-target-${escapeHtml(student.id)}">Hours this student needs to graduate</label>
+      <input class="hrs-input sh-target-input" id="sh-target-${escapeHtml(student.id)}" type="number" min="1" max="1000" step="0.25" inputmode="decimal" value="${escapeHtml(String(student.target))}" />
+      <button type="button" class="hrs-btn primary" data-save-target="${escapeHtml(student.id)}">Save</button>
+      ${student.customTarget ? `<button type="button" class="hrs-btn ghost" data-reset-target="${escapeHtml(student.id)}">Use the school's ${escapeHtml(school)}</button>` : `<span class="sh-target-hint">The school's number is ${escapeHtml(school)}. Change it for a student who joined later.</span>`}
+    </div>`;
+}
+
 function studentEntriesHtml(student) {
   const entries = shData.entries
     .filter((e) => e.studentId === student.id)
-    .sort((a, b) => b.date.localeCompare(a.date));
-  if (entries.length === 0) return '<p class="sh-empty-line">No reports yet.</p>';
-  return entries
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  if (entries.length === 0) return `${targetHtml(student)}<p class="sh-empty-line">No reports yet.</p>`;
+  return targetHtml(student) + entries
     .map((entry) => `
       <div class="sh-entry">
         <div class="sh-entry-main">
-          <p class="sh-review-activity">${escapeHtml(entry.title)}</p>
-          <p class="sh-review-sub">${escapeHtml(reportWith(entry))} &middot; ${escapeHtml(reportDates(entry))} &middot; ${escapeHtml(hoursWord(entry.hours))}${entry.grade ? ` &middot; Grade ${entry.grade}` : ''}${entry.hasReport ? '' : ' &middot; no report (from the school record)'}${entry.reviewedBy || entry.approvedBy ? ` &middot; reviewed by ${escapeHtml(entry.reviewedBy || entry.approvedBy)}` : ''}</p>
+          <p class="sh-review-activity">${resubmittedTag(entry)}${escapeHtml(entry.title)}</p>
+          <p class="sh-review-sub">${escapeHtml(reportGrade(entry))}${escapeHtml(reportWith(entry))} &middot; ${escapeHtml(reportDates(entry))} &middot; ${escapeHtml(hoursWord(entry.hours))}${entry.hasReport ? '' : ' &middot; no report (from the school record)'}${entry.reviewedBy || entry.approvedBy ? ` &middot; reviewed by ${escapeHtml(entry.reviewedBy || entry.approvedBy)}` : ''}</p>
           ${entry.note && entry.status !== 'pending' ? `<p class="hrs-entry-note"><strong>Note:</strong> ${escapeHtml(entry.note)}</p>` : ''}
         </div>
         <span class="hrs-status status-${escapeHtml(entry.status)}">${escapeHtml(HOURS_STATUS_LABEL[entry.status])}</span>
@@ -221,7 +281,7 @@ function renderStudents() {
         <td><span class="sh-student-name">${escapeHtml(s.fullName)}</span><span class="sh-student-email">${escapeHtml(s.email)}</span></td>
         <td>${escapeHtml(s.gradeLabel)}</td>
         <td>${progressCell(s.approvedThisYear, shData.targets.yearly)}</td>
-        <td>${progressCell(s.approved, shData.targets.total)}</td>
+        <td>${progressCell(s.approved, s.target)}${s.customTarget ? '<span class="sh-own-target">own target</span>' : ''}</td>
         <td class="num">${s.pending ? escapeHtml(formatHours(s.pending)) : '-'}</td>
       </tr>
       ${open ? `<tr class="sh-student-detail"><td colspan="5">${studentEntriesHtml(s)}</td></tr>` : ''}`;
@@ -243,7 +303,7 @@ sh.studentRows.addEventListener('click', (e) => {
 });
 
 // Read full report, in both the review queue and a student's list.
-document.querySelector('.main').addEventListener('click', (e) => {
+root.addEventListener('click', (e) => {
   const id = e.target.closest('[data-report]')?.dataset.report;
   if (!id) return;
   if (shOpenReports.has(id)) shOpenReports.delete(id);
@@ -259,15 +319,38 @@ sh.studentRows.addEventListener('keydown', (e) => {
   }
 });
 
+// ---- A student's own hours-to-graduate ----
+root.addEventListener('click', async (e) => {
+  const saveId = e.target.closest('[data-save-target]')?.dataset.saveTarget;
+  const resetId = e.target.closest('[data-reset-target]')?.dataset.resetTarget;
+  const id = saveId || resetId;
+  if (!id) return;
+  let total = null;
+  if (saveId) {
+    total = Number(root.querySelector(`#sh-target-${CSS.escape(id)}`).value);
+    if (!(total > 0)) return alert('Type the number of hours this student needs.');
+  }
+  e.target.disabled = true;
+  try {
+    const { ok, data } = await sendHoursJson(`${API}/students/${encodeURIComponent(id)}/target`, 'PUT', { total });
+    if (!ok) alert(data.error || 'Could not save the hours.');
+  } catch {
+    alert('Could not reach the server. Please try again.');
+  }
+  // The box loses focus here, so the refresh is not held back as "typing".
+  document.activeElement.blur();
+  loadReview();
+});
+
 // ---- Approve / not approve (both the queue and a student's entries) ----
-document.querySelector('.main').addEventListener('click', async (e) => {
+root.addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-decide]');
   if (!btn) return;
   const container = btn.closest('.sh-decide');
   const note = container.querySelector('.sh-note').value.trim();
   container.querySelectorAll('button').forEach((b) => { b.disabled = true; });
   try {
-    const { ok, data } = await sendHoursJson(`/api/cs-hours/review/${btn.dataset.id}/${btn.dataset.decide}`, 'POST', { note });
+    const { ok, data } = await sendHoursJson(`${API}/${btn.dataset.id}/${btn.dataset.decide}`, 'POST', { note });
     if (!ok) alert(data.error || 'Could not save the decision.');
     else {
       shNotes.delete(btn.dataset.id);
@@ -283,6 +366,12 @@ document.querySelector('.main').addEventListener('click', async (e) => {
 function renderTargets() {
   sh.targetTotal.value = shData.targets.total;
   sh.targetYearly.value = shData.targets.yearly;
+}
+// Only the coordinator sets the requirements; other viewers just see them.
+if (!CAN_SET_TARGETS) {
+  sh.targetTotal.disabled = true;
+  sh.targetYearly.disabled = true;
+  sh.goalsSave.hidden = true;
 }
 
 sh.goalsForm.addEventListener('submit', async (e) => {
@@ -309,8 +398,18 @@ sh.goalsForm.addEventListener('submit', async (e) => {
 });
 
 async function loadReview() {
-  const data = await fetchJson('/api/cs-hours/review');
-  if (!data) return;
+  let data;
+  try {
+    const res = await fetch(API);
+    if (res.status === 401) {
+      if (LOGIN) window.location.href = LOGIN;
+      return;
+    }
+    if (!res.ok) return;
+    data = await res.json();
+  } catch {
+    return;
+  }
   shData = data;
   renderStats();
   renderReview();
@@ -321,3 +420,19 @@ async function loadReview() {
 }
 
 loadReview();
+
+// New reports show up on their own: every minute while the page is in view,
+// and straight away when it comes back into view. A refresh waits while
+// something is being typed, so a half-written note is never interrupted.
+const typingHere = () => root.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)
+  && document.activeElement.type !== 'checkbox';
+const inView = () => document.visibilityState === 'visible' && root.offsetParent !== null;
+function refreshSoon() {
+  if (inView() && !typingHere()) loadReview();
+}
+setInterval(refreshSoon, 60 * 1000);
+document.addEventListener('visibilitychange', refreshSoon);
+// In the admin panel the section is shown and hidden by the sidebar.
+const section = root.closest('.admin-page-section');
+if (section) new MutationObserver(refreshSoon).observe(section, { attributes: true, attributeFilter: ['hidden'] });
+})();

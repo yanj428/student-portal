@@ -11,6 +11,9 @@ final class Uploads
     public const COUNCIL_PHOTOS = 'council-photos';
     public const QUICK_LINK_LOGOS = 'quick-link-logos';
     public const CALENDAR = 'calendar';
+    // Photos and posters attached to community service events. They are meant
+    // for every student to see, so they live in the public uploads.
+    public const EVENT_IMAGES = 'event-images';
 
     // Identifies a file by its actual bytes (the "magic number" every image
     // format starts with), not by the Content-Type the browser sent: that is

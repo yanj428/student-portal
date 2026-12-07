@@ -50,6 +50,7 @@ function createGoogle({ userEmail = 'stuco@kpis.ac.th' } = {}) {
   const mail = [];
   const logs = [];
   const fetches = [];
+  const service = { url: null }; // set .url to pretend the script is published as a web app
 
   const folderApi = (item) => ({
     getId: () => item.id,
@@ -214,7 +215,15 @@ function createGoogle({ userEmail = 'stuco@kpis.ac.th' } = {}) {
       }),
     },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
+    ContentService: {
+      MimeType: { JSON: 'application/json' },
+      createTextOutput: (text) => {
+        const out = { text, mime: 'text/plain', setMimeType: (m) => { out.mime = m; return out; }, getContent: () => text };
+        return out;
+      },
+    },
     ScriptApp: {
+      getService: () => ({ getUrl: () => service.url }),
       getProjectTriggers: () => [...triggers],
       deleteTrigger: (t) => triggers.splice(triggers.indexOf(t), 1),
       newTrigger: (fn) => {
@@ -238,6 +247,7 @@ function createGoogle({ userEmail = 'stuco@kpis.ac.th' } = {}) {
     mail,
     logs,
     fetches,
+    service,
     // Test helpers for looking at "Drive".
     drive: {
       items,

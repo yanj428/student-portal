@@ -228,6 +228,33 @@ test('a file deleted by hand in Drive is copied again at the daily check', () =>
   assert.equal(drive.byName(copy.name).length, 1);
 });
 
+test('published as a web app, it backs up on request from the admin panel, only with the key', async () => {
+  google.service.url = 'https://script.google.com/macros/s/AKfy-test_1/exec';
+  script.backup(); // reports its web app address
+  let status = (await (await admin()).get('/api/admin/backup-status')).body;
+  assert.equal(status.canRunNow, true);
+
+  const before = kpisbak().length;
+  const wrong = JSON.parse(script.doPost({ postData: { contents: JSON.stringify({ key: 'nope' }) } }).getContent());
+  assert.deepEqual(wrong, { ok: false, message: 'Wrong key.', savedFile: '' });
+  assert.equal(kpisbak().length, before);
+
+  // Nothing changed on the portal, but a manual backup still saves a copy.
+  const reply = script.doPost({ postData: { contents: JSON.stringify({ key: KEY }) } });
+  assert.equal(reply.mime, 'application/json');
+  const ok = JSON.parse(reply.getContent());
+  assert.equal(ok.ok, true);
+  assert.match(ok.savedFile, /\.kpisbak$/);
+  assert.equal(kpisbak().length, before + 1);
+  assert.equal(script.doGet().getContent(), 'KPIS Student Portal backup.');
+
+  // An address that is not Google's is never kept.
+  google.service.url = 'https://evil.example/exec';
+  script.backup();
+  status = (await (await admin()).get('/api/admin/backup-status')).body;
+  assert.equal(status.canRunNow, false);
+});
+
 test('failures are reported, and email only after they keep happening', async () => {
   props.set('BACKUP_KEY', 'changed-by-someone');
   assert.throws(() => script.backup(), /backup key is wrong/);

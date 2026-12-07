@@ -2,7 +2,7 @@
 // your attention" when backups are not set up or have stopped working. The
 // Google script on the Student Council account reports every run
 // (server/routes/backup.js, docs/google-drive-backup.md).
-import { getJSON } from './api.js';
+import { getJSON, sendJSON } from './api.js';
 import { attentionChanged } from './overview.js';
 
 // The script runs every 15 minutes; this long without a good run means it stopped.
@@ -56,4 +56,39 @@ export async function loadBackupStatus() {
   card.hidden = !problem;
   if (problem) [title.textContent, detail.textContent] = problem;
   attentionChanged();
+
+  const runBtn = document.getElementById('backup-run-now');
+  const download = document.getElementById('backup-download');
+  runBtn.hidden = !status.canRunNow;
+  download.hidden = !(status.configured && status.canDownload);
+  document.getElementById('stat-backup-actions').hidden = runBtn.hidden && download.hidden;
 }
+
+function note(text, warn) {
+  const el = document.getElementById('backup-action-note');
+  el.textContent = text;
+  el.classList.toggle('warn', !!warn);
+  el.hidden = !text;
+}
+
+// Asks the Google script to back up straight away. It can take a minute or two.
+document.getElementById('backup-run-now').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  btn.textContent = 'Backing up…';
+  note('This can take a minute or two. You can keep working.');
+  try {
+    const { ok, data } = await sendJSON('/api/admin/backup/run', 'POST', {});
+    note(ok ? `Done: saved ${data.savedFile || 'a new copy'} to Google Drive.` : data.error || 'The backup did not finish.', !ok);
+  } catch {
+    note('Could not reach the server. Please try again.', true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Back up to Drive now';
+    loadBackupStatus();
+  }
+});
+
+document.getElementById('backup-download').addEventListener('click', () => {
+  note('Downloading a locked copy. Only BACKUP_ENCRYPTION_KEY can open it (see the backup guide).');
+});

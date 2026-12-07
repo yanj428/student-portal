@@ -16,6 +16,11 @@
  * In short: paste this file into a new Apps Script project, add the Script
  * properties PORTAL_URL and BACKUP_KEY, then run setup() once.
  *
+ * Optional: publish it as a web app (Deploy > New deployment > Web app,
+ * execute as me, access: Anyone) and the admin panel's "Back up to Drive now"
+ * button can start a backup straight away. It only runs when the request
+ * carries the same BACKUP_KEY.
+ *
  * Nothing here can change the portal: the key only lets this script read
  * from it and report the result.
  */
@@ -73,8 +78,33 @@ function stopBackups() {
 
 /** What the trigger runs. Safe to run by hand at any time. */
 function backup() {
+  var result = runBackup_(false);
+  if (result && !result.ok) throw new Error(result.message); // shows as Failed in Executions
+}
+
+/** The admin panel's "Back up to Drive now" button (when published as a web app). */
+function doPost(e) {
+  var sent = {};
+  try {
+    sent = JSON.parse(e && e.postData ? e.postData.contents : '{}');
+  } catch (err) {}
+  var key = PropertiesService.getScriptProperties().getProperty('BACKUP_KEY');
+  var result = !key || sent.key !== key
+    ? { ok: false, message: 'Wrong key.' }
+    : runBackup_(true) || { ok: false, message: 'Another backup is running. Try again in a minute.' };
+  return ContentService.createTextOutput(JSON.stringify({ ok: result.ok, message: result.message || '', savedFile: result.savedFile || '' }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet() {
+  return ContentService.createTextOutput('KPIS Student Portal backup.');
+}
+
+// One backup run. `force` saves a database copy even if nothing changed.
+// Returns the result, or null when another run is still going.
+function runBackup_(force) {
   var lock = LockService.getScriptLock();
-  if (!lock.tryLock(1000)) return; // the last run is still going
+  if (!lock.tryLock(force ? 30000 : 1000)) return null; // the last run is still going
   var started = Date.now();
   var props = PropertiesService.getScriptProperties();
   var result = { ok: true };
@@ -84,7 +114,7 @@ function backup() {
     var f = folders_();
     var changed = false;
 
-    if (status.database !== props.getProperty('LAST_DATABASE')) {
+    if (force || status.database !== props.getProperty('LAST_DATABASE')) {
       result.savedFile = saveDatabase_(f.database, props);
       pruneDatabaseCopies_(f.database);
       changed = true;
@@ -112,6 +142,7 @@ function backup() {
     }
     result.folderUrl = f.root.getUrl();
     result.sheetUrl = sheet.getUrl();
+    result.webAppUrl = webAppUrl_();
     succeeded_(props);
   } catch (err) {
     result = { ok: false, message: String(err && err.message ? err.message : err) };
@@ -124,7 +155,17 @@ function backup() {
     }
     lock.releaseLock();
   }
-  if (!result.ok) throw new Error(result.message); // shows as Failed in Executions
+  return result;
+}
+
+// This script's web app address, if it has been published as one.
+function webAppUrl_() {
+  try {
+    var url = ScriptApp.getService().getUrl();
+    return url && /\/exec$/.test(url) ? url : '';
+  } catch (e) {
+    return '';
+  }
 }
 
 // --- Talking to the portal -------------------------------------------------

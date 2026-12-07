@@ -6,7 +6,7 @@ const path = require('path');
 const Database = require('better-sqlite3');
 
 const db = require('../db');
-const { requireAdmin } = require('../middleware/auth');
+const { requireAdmin, requireOwnerAdmin } = require('../middleware/auth');
 const { backupKeyLimiter } = require('../middleware/rateLimit');
 const { UPLOADS_DIR } = require('../uploads');
 const { EVIDENCE_DIR } = require('../csEvidence');
@@ -125,11 +125,8 @@ router.get('/api/backup/status', guard, (req, res) => {
 });
 
 // A point-in-time copy of the whole database, without anyone's sign-in
-// sessions, gzipped and locked with BACKUP_ENCRYPTION_KEY.
-// scripts/restoreBackup.js opens it again.
-router.get('/api/backup/database', guard, async (req, res) => {
-  const key = keyFrom(process.env.BACKUP_ENCRYPTION_KEY);
-  if (!key) return res.status(503).json({ error: 'BACKUP_ENCRYPTION_KEY is missing or is not 64 hex characters.' });
+// sessions, gzipped and locked with `key`. scripts/restoreBackup.js opens it.
+async function lockedDatabaseCopy(key) {
   const tmp = path.join(os.tmpdir(), `kpis-backup-${crypto.randomUUID()}.db`);
   try {
     await db.rawConnection.backup(tmp);
@@ -139,13 +136,21 @@ router.get('/api/backup/database', guard, async (req, res) => {
     } finally {
       copy.close();
     }
-    const locked = lock(fs.readFileSync(tmp), key);
-    res.set('Content-Type', 'application/octet-stream');
-    res.set('X-Backup-Fingerprint', databaseFingerprint());
-    res.send(locked);
+    return lock(fs.readFileSync(tmp), key);
   } finally {
     fs.rm(tmp, { force: true }, () => {});
   }
+}
+
+const NO_ENCRYPTION_KEY = 'BACKUP_ENCRYPTION_KEY is missing or is not 64 hex characters.';
+
+router.get('/api/backup/database', guard, async (req, res) => {
+  const key = keyFrom(process.env.BACKUP_ENCRYPTION_KEY);
+  if (!key) return res.status(503).json({ error: NO_ENCRYPTION_KEY });
+  const locked = await lockedDatabaseCopy(key);
+  res.set('Content-Type', 'application/octet-stream');
+  res.set('X-Backup-Fingerprint', databaseFingerprint());
+  res.send(locked);
 });
 
 router.get('/api/backup/files', guard, (req, res) => {
@@ -184,6 +189,8 @@ router.post('/api/backup/result', guard, (req, res) => {
     status.lastErrorAt = now;
   }
   if (body.folderUrl) status.folderUrl = /^https:\/\/drive\.google\.com\//.test(body.folderUrl) ? shortText(body.folderUrl, 300) : status.folderUrl;
+  // Where the script answers "back up now" (only once it is published as a web app).
+  if (body.webAppUrl !== undefined) status.webAppUrl = /^https:\/\/script\.google\.com\/(a\/[^/]+\/)?macros\/s\/[\w-]+\/exec$/.test(body.webAppUrl) ? body.webAppUrl : '';
   if (body.sheetUrl) status.sheetUrl = /^https:\/\/docs\.google\.com\//.test(body.sheetUrl) ? shortText(body.sheetUrl, 300) : status.sheetUrl;
   db.writeBackupStatus(status);
   res.json({ ok: true });
@@ -202,7 +209,59 @@ router.get('/api/admin/backup-status', requireAdmin, (req, res) => {
     filesLeft: status.filesLeft || 0,
     folderUrl: status.folderUrl || '',
     sheetUrl: status.sheetUrl || '',
+    canRunNow: !!status.webAppUrl,
+    canDownload: req.admin.role === 'owner',
   });
+});
+
+// "Download a copy": the same locked copy the Google script saves, straight
+// to the admin's computer. Owner admins only: it holds every account.
+router.get('/api/admin/backup/download', requireOwnerAdmin, async (req, res) => {
+  const key = keyFrom(process.env.BACKUP_ENCRYPTION_KEY);
+  if (!key) return res.status(503).json({ error: NO_ENCRYPTION_KEY });
+  const locked = await lockedDatabaseCopy(key);
+  const stamp = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Bangkok' }).slice(0, 16).replace(' ', '-').replace(':', '');
+  db.logAuditEvent(req.session.adminUsername, 'backup.download', null);
+  res.set('Content-Type', 'application/octet-stream');
+  res.set('Content-Disposition', `attachment; filename="portal-${stamp}.kpisbak"`);
+  res.set('Cache-Control', 'no-store');
+  res.send(locked);
+});
+
+// "Back up to Drive now": asks the Google script (published as a web app, see
+// docs/google-drive-backup.md) to run a backup straight away and waits for it.
+let runningSince = 0;
+router.post('/api/admin/backup/run', requireAdmin, async (req, res) => {
+  const status = db.readBackupStatus() || {};
+  if (!status.webAppUrl || !process.env.BACKUP_API_KEY) {
+    return res.status(409).json({ error: 'The "Back up now" button is not set up yet: publish the Google script as a web app (see the backup guide).' });
+  }
+  if (Date.now() - runningSince < 6 * 60 * 1000) return res.status(409).json({ error: 'A backup is already running. Please wait for it to finish.' });
+  runningSince = Date.now();
+  db.logAuditEvent(req.session.adminUsername, 'backup.run', null);
+  try {
+    const reply = await fetch(status.webAppUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ key: process.env.BACKUP_API_KEY }),
+      signal: AbortSignal.timeout(5.5 * 60 * 1000),
+    });
+    let result = null;
+    try {
+      result = await reply.json();
+    } catch {
+      result = null;
+    }
+    if (!result || typeof result.ok !== 'boolean') {
+      return res.status(502).json({ error: 'Google did not run the backup. Check the web app is published with access for "Anyone".' });
+    }
+    if (!result.ok) return res.status(502).json({ error: `The backup failed: ${String(result.message || '').slice(0, 300)}` });
+    res.json({ ok: true, savedFile: typeof result.savedFile === 'string' ? result.savedFile.slice(0, 200) : '' });
+  } catch {
+    res.status(504).json({ error: 'Could not reach the Google script. Please try again in a minute.' });
+  } finally {
+    runningSince = 0;
+  }
 });
 
 module.exports = router;

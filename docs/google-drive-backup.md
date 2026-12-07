@@ -104,6 +104,32 @@ private/incognito window is easiest, so your own account doesn't get mixed in.
 That's it: from now on it runs by itself every 15 minutes. To see past runs,
 open the script and click **Executions** (the list icon) on the left.
 
+### Part 3 (optional): the "Back up to Drive now" button
+
+The admin panel's Overview has a **Download a copy** button (owner admins)
+that works straight away: it downloads a locked copy to your computer.
+
+The **Back up to Drive now** button needs the script published as a web app
+first:
+
+1. Open the script (script.google.com, signed in as the Student Council).
+2. Make sure it has the newest code: paste `scripts/google-drive-backup.gs`
+   in again (it gained the button in December 2026), then **Ctrl+S**.
+3. Click **Deploy** (top right) > **New deployment**.
+4. Click the gear next to "Select type" and choose **Web app**.
+5. Description: `Back up now`. **Execute as: Me**. **Who has access:
+   Anyone**. (The script ignores any request without the backup key, so
+   "Anyone" only means "anyone who has the key".)
+6. Click **Deploy**, then **Authorize access** and allow it like in Part 2.
+7. Done. Within 15 minutes the button appears on the admin Overview.
+
+If your school's Google settings don't offer "Anyone", the button can't be
+used; the automatic backups and the download button still work.
+
+When the script's code changes later, paste it in, then **Deploy > Manage
+deployments > (pencil) > Version: New version > Deploy**, so the button
+uses the new code too.
+
 ### Sharing
 
 - The **Service hours reports** sheet can be shared (Viewer) with the

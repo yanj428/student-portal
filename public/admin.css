@@ -955,6 +955,12 @@ body.drawer-is-open { overflow: hidden; }
 .stat-links { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; font-size: 14px; font-weight: 600; }
 .stat-links[hidden] { display: none; }
 .stat-links a { color: var(--primary); }
+.stat-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.stat-actions[hidden] { display: none; }
+.stat-btn { padding: 6px 12px; font-size: 13px; text-decoration: none; }
+.stat-btn[hidden] { display: none; }
+.stat-note { margin: 6px 0 0; font-size: 13px; color: var(--text-muted); max-width: 260px; }
+.stat-note.warn { color: #C0392B; }
 .quick-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .drawer .radio-row { margin-bottom: 14px; }
 

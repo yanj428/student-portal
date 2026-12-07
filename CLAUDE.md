@@ -92,7 +92,10 @@ collection and shown on the admin Overview (`public/admin/backupStatus.js`).
 If you change the fingerprint queries, keep sign-ins and the backup status
 out of them, or every run saves a new copy. `scripts/restoreBackup.js` opens
 a copy; a checked `restore.db` uploaded to `/data` is swapped in by
-`start-fly.sh` on the next start. `tests/google-script.test.js` runs the real
+`start-fly.sh` on the next start. The admin Overview also has "Download a
+copy" (owner admins, `/api/admin/backup/download`) and "Back up to Drive
+now" (`POST /api/admin/backup/run`, which calls the script's `doPost`; only
+shown once the script, published as a web app, has reported its address). `tests/google-script.test.js` runs the real
 .gs file against a child-process portal with Google faked by
 `tests/helpers/appsScriptMock.js`: extend the mock if the script starts using
 another Apps Script call.

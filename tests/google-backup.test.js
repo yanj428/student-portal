@@ -185,3 +185,55 @@ test('each run is reported to the admin panel', async () => {
   assert.equal((await asScript(request(app).get('/api/backup/database'))).status, 503);
   process.env.BACKUP_ENCRYPTION_KEY = ENC;
 });
+
+test('an owner admin can download a locked copy, and start a Drive backup when the script is published', async () => {
+  assert.equal((await request(app).get('/api/admin/backup/download')).status, 401);
+  const res = await (await admin()).get('/api/admin/backup/download').buffer(true).parse(binary);
+  assert.equal(res.status, 200);
+  assert.match(res.headers['content-disposition'], /attachment; filename="portal-\d{4}-\d{2}-\d{2}-\d{4}\.kpisbak"/);
+  const file = path.join(outDir, 'downloaded.kpisbak');
+  fs.writeFileSync(file, res.body);
+  assert.ok(restoreBackup(file, { key: ENC, out: path.join(outDir, 'downloaded.db') }).accounts > 0);
+  assert.equal((await (await admin()).get('/api/admin/backup-status')).body.canDownload, true);
+
+  // Not published yet.
+  db.writeBackupStatus({ ...db.readBackupStatus(), webAppUrl: '' });
+  const notYet = await (await admin()).post('/api/admin/backup/run');
+  assert.equal(notYet.status, 409);
+  assert.match(notYet.body.error, /not set up yet/);
+
+  // A stand-in for the Google web app.
+  const http = require('http');
+  let sent = null;
+  let answer = { ok: true, savedFile: 'portal-now.kpisbak' };
+  const fake = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => (body += c));
+    req.on('end', () => {
+      sent = JSON.parse(body);
+      res.setHeader('Content-Type', 'application/json');
+      res.end(typeof answer === 'string' ? answer : JSON.stringify(answer));
+    });
+  });
+  await new Promise((r) => fake.listen(0, r));
+  db.writeBackupStatus({ ...db.readBackupStatus(), webAppUrl: `http://localhost:${fake.address().port}/exec` });
+  try {
+    const ran = await (await admin()).post('/api/admin/backup/run');
+    assert.equal(ran.status, 200, ran.text);
+    assert.equal(ran.body.savedFile, 'portal-now.kpisbak');
+    assert.deepEqual(sent, { key: KEY });
+
+    answer = { ok: false, message: 'Drive is full' };
+    const failed = await (await admin()).post('/api/admin/backup/run');
+    assert.equal(failed.status, 502);
+    assert.match(failed.body.error, /Drive is full/);
+
+    answer = '<html>Sign in to Google</html>';
+    const blocked = await (await admin()).post('/api/admin/backup/run');
+    assert.equal(blocked.status, 502);
+    assert.match(blocked.body.error, /Anyone/);
+  } finally {
+    fake.close();
+  }
+  assert.ok(db.listAuditLog({}).some((e) => e.action === 'backup.download'));
+});

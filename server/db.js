@@ -550,6 +550,8 @@ const clubLeaders = jsonCollection('clubLeaders');
 // The photos and PDFs attached to service reports: who uploaded each one and
 // whether a saved report uses it (the files themselves are in cs-evidence/).
 const csEvidence = jsonCollection('csEvidence');
+// One row: how the last copy to Google Drive went (see routes/backup.js).
+const backupStatus = jsonCollection('backupStatus');
 
 // The Community Service page's Resources list used to be typed into the page.
 // These are those links, added once as the starting list so admins can edit it
@@ -660,6 +662,8 @@ module.exports = {
   writeClubLeaders: clubLeaders.write,
   readCsEvidence: csEvidence.read,
   writeCsEvidence: csEvidence.write,
+  readBackupStatus: () => backupStatus.read()[0] || null,
+  writeBackupStatus: (status) => backupStatus.write([{ ...status, id: 'drive' }]),
 
   DEFAULT_CONTENT,
 

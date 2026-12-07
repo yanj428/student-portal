@@ -94,6 +94,7 @@ app.use(require('./routes/csHours'));
 app.use(require('./routes/homeLayout'));
 app.use(require('./routes/studentAuth'));
 app.use(require('./routes/security'));
+app.use(require('./routes/backup'));
 
 // Rendered student pages (server-side login/password-change gating) take
 // priority over the static handler below, which now only serves assets:

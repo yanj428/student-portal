@@ -565,4 +565,70 @@ router.get('/report-to-sign', requireStudentPage, (req, res) => {
   });
 });
 
+// Every student's hours and every report, written out in full, for the copy
+// the Google script keeps in the school's "Service hours reports" sheet
+// (routes/backup.js). Evidence is named by its path in the Drive backup
+// folder, so the sheet can link each photo to its copy there.
+function backupReports() {
+  const yearStart = schoolYearStart();
+  const school = readTargets();
+  const own = db.readCsStudentTargets();
+  const allStudents = db.readStudents();
+  const byId = new Map(allStudents.map((s) => [s.id, s]));
+  const entries = db.readCsHours().filter((e) => byId.has(e.studentId));
+
+  const reports = entries
+    .map((entry) => {
+      const s = byId.get(entry.studentId);
+      const e = reportView(entry, { forStudent: false, currentGrade: s.grade });
+      const evidence = (entry.evidence || []).flatMap((ref) => {
+        const stored = findEvidence(ref.id);
+        return stored ? [{ path: `cs-evidence/${stored.id}${stored.ext}`, name: stored.name, section: ref.section }] : [];
+      });
+      return {
+        id: e.id,
+        student: fullName(s),
+        email: s.email,
+        gradeNow: s.grade,
+        gradeWhenDone: e.grade ? `Grade ${e.grade}` : '',
+        title: e.title,
+        with: e.clubName || e.organization || (e.hasReport ? 'Own project' : ''),
+        startDate: e.date || '',
+        endDate: e.endDate,
+        hours: e.hours,
+        status: STATUS_LABEL[e.status] || e.status,
+        unGoals: e.sdgs.map((g) => `${g.number}. ${g.name}`).join('; '),
+        need: e.need || '',
+        investigation: [e.investigationSummary, e.investigationEvidence].filter(Boolean).join(' / '),
+        planning: e.planningSummary,
+        action: e.actionSummary || '',
+        reflection: e.reflection || '',
+        tasks: e.tasks.map((t) => `${t.task} (${t.hours})`).join('; '),
+        advisor: e.advisorName || '',
+        advisorContact: e.advisorContact,
+        links: e.links,
+        evidence,
+        note: e.note,
+        reviewedBy: entry.reviewedByRole === 'admin' ? 'Student Council' : e.reviewedBy,
+        approvedBy: e.approvedBy,
+        reviewedOn: e.reviewedAt ? e.reviewedAt.slice(0, 10) : '',
+        submittedOn: (e.createdAt || '').slice(0, 10),
+        source: e.hasReport ? 'Report on the portal' : 'School hours record',
+      };
+    })
+    .sort((a, b) => a.student.localeCompare(b.student) || a.startDate.localeCompare(b.startDate));
+
+  const students = allStudents
+    .filter((s) => logsServiceHours(s.grade))
+    .map((s) => {
+      const mine = targetsForStudent(s.id, school, own);
+      const t = totals(entries.filter((e) => e.studentId === s.id), yearStart);
+      return { student: fullName(s), email: s.email, grade: s.grade, approved: t.approved, approvedThisYear: t.approvedThisYear, waiting: t.pending, target: mine.total, customTarget: mine.custom };
+    })
+    .sort((a, b) => (gradeNumber(a.grade) || 0) - (gradeNumber(b.grade) || 0) || a.student.localeCompare(b.student));
+
+  return { reports, students, yearStart };
+}
+
 module.exports = router;
+module.exports.backupReports = backupReports;

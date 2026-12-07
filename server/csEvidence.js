@@ -89,4 +89,4 @@ function findEvidence(id) {
   return db.readCsEvidence().find((e) => e.id === id) || null;
 }
 
-module.exports = { EVIDENCE_MAX_MB, receiveEvidence, saveEvidence, syncAttachedEvidence, removeEvidenceOfStudent, findEvidence, fileFor };
+module.exports = { EVIDENCE_DIR, EVIDENCE_MAX_MB, receiveEvidence, saveEvidence, syncAttachedEvidence, removeEvidenceOfStudent, findEvidence, fileFor };

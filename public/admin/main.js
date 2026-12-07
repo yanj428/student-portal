@@ -15,6 +15,7 @@ import { loadQuickLinks } from './quickLinks.js';
 import { loadLunchCurrent } from './lunch.js';
 import { loadCalendarImage } from './calendarImage.js';
 import { loadSecurity } from './security.js';
+import { loadBackupStatus } from './backupStatus.js';
 
 initNav();
 initDrawers();
@@ -35,6 +36,7 @@ initAuth((session) => {
     loadQuickLinks,
     loadLunchCurrent,
     loadCalendarImage,
+    loadBackupStatus,
   ].forEach((load) => load());
 
   // The Security tab (locked accounts, admin management, audit log) is

@@ -136,6 +136,9 @@
               <span><strong><span id="stat-locked">0</span> locked accounts</strong></span>
               <em>View &rarr;</em>
             </button>
+            <div class="attention-card attention-backup" id="attention-backup" hidden>
+              <span><strong id="attention-backup-title">Backups to Google Drive</strong> <span id="attention-backup-detail"></span></span>
+            </div>
             <p class="empty-hint" id="attention-clear">Nothing needs your attention right now.</p>
           </div>
 
@@ -173,6 +176,19 @@
               <div>
                 <div class="stat-label">Archived slides</div>
                 <div class="stat-value" id="stat-archive">0</div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon">
+                <svg viewBox="0 0 24 24" fill="none"><path d="M7 18.5H17C19.2 18.5 21 16.8 21 14.6C21 12.6 19.5 11 17.6 10.8C17.1 7.9 14.8 5.5 11.8 5.5C9.3 5.5 7.2 7.1 6.4 9.4C4.4 9.7 3 11.4 3 13.5C3 16.3 4.9 18.5 7 18.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 15.5V10.5M9.8 12.6L12 10.4L14.2 12.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+              <div>
+                <div class="stat-label">Last Drive backup</div>
+                <div class="stat-value stat-value-small" id="stat-backup">Checking&hellip;</div>
+                <div class="stat-links" id="stat-backup-links" hidden>
+                  <a id="stat-backup-folder" target="_blank" rel="noopener">Backup folder</a>
+                  <a id="stat-backup-sheet" target="_blank" rel="noopener">Hours sheet</a>
+                </div>
               </div>
             </div>
           </div>

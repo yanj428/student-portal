@@ -949,6 +949,12 @@ body.drawer-is-open { overflow: hidden; }
 }
 .attention-card[hidden] { display: none; }
 .attention-card em { font-style: normal; font-weight: 700; color: var(--primary); white-space: nowrap; }
+.attention-backup { border-left-color: #C0392B; cursor: default; }
+.stat-value-small { font-size: 20px; }
+.stat-value-small.warn { color: #C0392B; }
+.stat-links { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; font-size: 14px; font-weight: 600; }
+.stat-links[hidden] { display: none; }
+.stat-links a { color: var(--primary); }
 .quick-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .drawer .radio-row { margin-bottom: 14px; }
 

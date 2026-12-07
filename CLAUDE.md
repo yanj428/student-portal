@@ -74,6 +74,29 @@ empty volume, `start-fly.sh` runs the content seed once.
 (`fly secrets set`), never files in the image — `.dockerignore` excludes
 `.env`, `data/` and `uploads/`. Deploy with `fly deploy`.
 
+### Backups to Google Drive
+
+`scripts/google-drive-backup.gs` runs as a Google Apps Script on the Student
+Council's school account (setup and restore steps:
+`docs/google-drive-backup.md`). Every 15 minutes it pulls from
+`server/routes/backup.js`, signing in with `Authorization: Bearer
+BACKUP_API_KEY` (a Fly secret; without it those routes answer 503):
+`/api/backup/status` (fingerprints, so it only saves when something
+changed), `/database` (a `backup()` copy without sessions, gzipped and
+AES-256-GCM locked with `BACKUP_ENCRYPTION_KEY`, see
+`server/utils/backupCrypto.js`), `/files` + `/file` (everything under
+`uploads/` and `cs-evidence/`, nothing else), `/reports` (rows for the
+"Service hours reports" sheet, built by `backupReports()` in
+`routes/csHours.js`), and `POST /result`, stored in the `backupStatus`
+collection and shown on the admin Overview (`public/admin/backupStatus.js`).
+If you change the fingerprint queries, keep sign-ins and the backup status
+out of them, or every run saves a new copy. `scripts/restoreBackup.js` opens
+a copy; a checked `restore.db` uploaded to `/data` is swapped in by
+`start-fly.sh` on the next start. `tests/google-script.test.js` runs the real
+.gs file against a child-process portal with Google faked by
+`tests/helpers/appsScriptMock.js`: extend the mock if the script starts using
+another Apps Script call.
+
 ### Community service hours
 
 Grade 9-12 students log service as a Project Report (`/service-report`,

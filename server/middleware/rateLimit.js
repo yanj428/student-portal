@@ -70,6 +70,17 @@ const csHoursLimiter = makeLimiter({
   message: 'Too many reports or files saved. Please try again later.',
 });
 
+// Only wrong keys count: the Google script itself calls the backup address
+// a few times every 15 minutes.
+const backupKeyLimiter = makeLimiter({
+  defaultWindowMinutes: 15,
+  limitEnv: 'BACKUP_KEY_RATE_LIMIT',
+  defaultLimit: 10,
+  skipSuccessfulRequests: true,
+  requestWasSuccessful: (req, res) => res.statusCode !== 401,
+  message: 'Too many wrong backup keys. Please try again later.',
+});
+
 // Keeps one admin session from burning through the Gemini free-tier quota.
 const calendarAiLimiter = makeLimiter({
   defaultWindowMinutes: 60,
@@ -85,5 +96,6 @@ module.exports = {
   passwordChangeLimiter,
   voicePostLimiter,
   csHoursLimiter,
+  backupKeyLimiter,
   calendarAiLimiter,
 };

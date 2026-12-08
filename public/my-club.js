@@ -75,16 +75,16 @@ function renderPickers() {
     .map(([key, k], i) => `
       <label class="mc-kind post-theme-${k.theme}">
         <input type="radio" name="mc-kind" value="${key}"${i === 0 ? ' checked' : ''} />
-        <span><span class="mc-kind-icon" aria-hidden="true">${k.icon}</span>${escapeHtml(k.label)}</span>
+        <span><span class="mc-kind-icon">${postIcon(k.icon)}</span>${escapeHtml(k.label)}</span>
       </label>`)
     .join('');
   mc.icons.innerHTML = POST_CUSTOM_ICONS
-    .map((icon, i) => `<label class="mc-icon"><input type="radio" name="mc-icon" value="${icon}"${i === 0 ? ' checked' : ''} /><span>${icon}</span></label>`)
+    .map((icon, i) => `<label class="mc-icon"><input type="radio" name="mc-icon" value="${icon}" aria-label="${icon}"${i === 0 ? ' checked' : ''} /><span>${postIcon(icon)}</span></label>`)
     .join('');
   mc.themes.innerHTML = [
     `<label class="mc-theme mc-theme-auto" title="Match the kind of post"><input type="radio" name="mc-theme" value="auto" checked /><span>Auto</span></label>`,
     ...POST_THEMES.map((t) => `<label class="mc-theme post-theme-${t}" title="${t}"><input type="radio" name="mc-theme" value="${t}" aria-label="${t}" /><span></span></label>`),
-    `<label class="mc-theme mc-theme-custom" title="Pick any colour"><input type="radio" name="mc-theme" value="custom" /><span>🎨 Custom</span></label>`,
+    `<label class="mc-theme mc-theme-custom" title="Pick any colour"><input type="radio" name="mc-theme" value="custom" /><span>${postIcon('palette')} Custom</span></label>`,
   ].join('');
 }
 

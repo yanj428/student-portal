@@ -194,20 +194,20 @@ test('a custom post carries the leader\'s own label and icon', async () => {
   for (const [label, bad] of [
     ['no label', sale({ kind: 'custom', customLabel: '' })],
     ['long label', sale({ kind: 'custom', customLabel: 'x'.repeat(25) })],
-    ['unknown icon', sale({ kind: 'custom', customLabel: 'Tryouts', customIcon: '💣' })],
+    ['unknown icon', sale({ kind: 'custom', customLabel: 'Tryouts', customIcon: 'bomb' })],
   ]) {
     assert.equal((await clubPost(both, bad)).status, 400, label);
   }
-  const made = await clubPost(both, sale({ kind: 'custom', customLabel: 'Tryouts', customIcon: '🏆', title: 'Robotics tryouts', price: '' }));
+  const made = await clubPost(both, sale({ kind: 'custom', customLabel: 'Tryouts', customIcon: 'trophy', title: 'Robotics tryouts', price: '' }));
   assert.equal(made.status, 201, made.text);
   assert.equal(made.body.post.customLabel, 'Tryouts');
-  assert.equal(made.body.post.customIcon, '🏆');
+  assert.equal(made.body.post.customIcon, 'trophy');
   const seen = (await reader.get('/api/announcements')).body.announcements.find((a) => a.id === made.body.post.id);
   assert.equal(seen.kind, 'custom');
   assert.equal(seen.customLabel, 'Tryouts');
 
   // No icon picked: the first one. Another kind drops the custom label.
-  assert.equal((await clubPost(both, sale({ kind: 'custom', customLabel: 'Workshop' }))).body.post.customIcon, '✨');
+  assert.equal((await clubPost(both, sale({ kind: 'custom', customLabel: 'Workshop' }))).body.post.customIcon, 'sparkle');
   const plain = (await clubPost(both, sale({ kind: 'meeting', customLabel: 'Ignored' }))).body.post;
   assert.equal(plain.customLabel, '');
 });

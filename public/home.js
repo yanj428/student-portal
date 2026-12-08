@@ -203,7 +203,7 @@ async function loadNews() {
         <a class="home-news-card" href="/announcements#post-${encodeURIComponent(a.id)}">
           ${picture ? `<span class="home-news-image${a.imageUrl ? '' : ' is-logo'}"><img src="${escapeHtml(picture)}" alt="" loading="lazy" /></span>` : ''}
           <span class="home-news-text">
-            <small><span aria-hidden="true">${kind.icon}</span> ${escapeHtml(kind.label)} · ${escapeHtml(a.host.name)}</small>
+            <small>${postIcon(kind.icon)} ${escapeHtml(kind.label)} · ${escapeHtml(a.host.name)}</small>
             <strong>${escapeHtml(a.title)}</strong>
             <span class="home-news-body">${escapeHtml(snippet(a.body, 120))}</span>
             <small>${escapeHtml(shortDate(a.createdAt))}${a.eventDay ? ` · on ${escapeHtml(postDay(a.eventDay))}` : ''}</small>

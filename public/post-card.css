@@ -59,6 +59,7 @@
   background: var(--post-soft); color: var(--post-ink); font-size: 13px; font-weight: 600; overflow-wrap: anywhere;
 }
 .post-chip-price { background: var(--post-a); color: var(--post-on, #fff); }
+.post-kind .post-icon, .post-chip .post-icon { width: 15px; height: 15px; }
 .post-button {
   align-self: flex-start; display: inline-flex; align-items: center; gap: 6px;
   padding: 9px 16px; border-radius: 999px; background: var(--post-a); color: var(--post-on, #fff);

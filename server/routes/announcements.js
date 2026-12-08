@@ -25,7 +25,11 @@ const router = express.Router();
 const LIMITS = { title: 120, body: 3000, linkLabel: 40, eventTime: 60, location: 120, price: 40, customLabel: 24 };
 const KINDS = ['news', 'fundraiser', 'sale', 'meeting', 'reminder', 'event', 'custom'];
 // A "custom" post has the leader's own label and one of these icons.
-const CUSTOM_ICONS = ['✨', '🎄', '🎨', '🏆', '📚', '⚽', '🎵', '🍪', '🗳️', '💡', '🌱', '❤️'];
+// Names of the line icons in public/post-card.js a custom post may use.
+const CUSTOM_ICONS = ['sparkle', 'tree', 'palette', 'trophy', 'book', 'ball', 'music', 'cookie', 'ballot', 'bulb', 'leaf', 'heart'];
+// Posts saved when these were emoji.
+const OLD_EMOJI_ICONS = { '✨': 'sparkle', '🎄': 'tree', '🎨': 'palette', '🏆': 'trophy', '📚': 'book', '⚽': 'ball', '🎵': 'music', '🍪': 'cookie', '🗳️': 'ballot', '💡': 'bulb', '🌱': 'leaf', '❤️': 'heart' };
+const iconName = (icon) => (CUSTOM_ICONS.includes(icon) ? icon : OLD_EMOJI_ICONS[icon] || CUSTOM_ICONS[0]);
 const THEMES = ['auto', 'rose', 'orange', 'gold', 'green', 'teal', 'blue', 'purple', 'custom'];
 // A "custom" colour is the leader's own pick, as #rrggbb.
 const HEX_COLOUR = /^#[0-9a-f]{6}$/i;
@@ -54,7 +58,7 @@ function publicAnnouncement(a, clubs = clubMap(), today = schoolToday()) {
     pinned: !!a.pinned,
     kind: a.kind || 'news',
     customLabel: a.kind === 'custom' ? a.customLabel || '' : '',
-    customIcon: a.kind === 'custom' ? a.customIcon || CUSTOM_ICONS[0] : '',
+    customIcon: a.kind === 'custom' ? iconName(a.customIcon) : '',
     theme: a.theme || 'auto',
     themeColor: a.theme === 'custom' ? a.themeColor || '' : '',
     eventDay: a.eventDay || '',

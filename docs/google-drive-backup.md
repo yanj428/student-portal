@@ -12,7 +12,9 @@ every 15 minutes:
    `Student Portal Backups / Photos and files`.
 3. It rewrites the **"Service hours reports" Google Sheet**: every report in
    full (what the student wrote, hours, status, who approved it, links to
-   the photos) and every student's totals. This is a copy for reading:
+   the photos) and every student's totals. Reports are newest first: the
+   last one sent in, approved or declined is at the top, with the time it
+   was reviewed and sent in (Bangkok time). This is a copy for reading:
    anything typed into the sheet is overwritten, and nothing goes back to the
    portal.
 4. It tells the portal how it went. Admin panel > Overview > **Last Drive

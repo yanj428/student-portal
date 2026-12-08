@@ -136,9 +136,10 @@ function runBackup_(force) {
     }
 
     var sheet = spreadsheet_();
-    if (changed || props.getProperty('LAST_SHEET') !== status.database + status.files) {
+    var sheetState = SHEET_LAYOUT + ':' + status.database + status.files;
+    if (changed || props.getProperty('LAST_SHEET') !== sheetState) {
       writeSheet_(sheet, JSON.parse(call_('/api/backup/reports').getContentText()), index);
-      if (!result.filesLeft) props.setProperty('LAST_SHEET', status.database + status.files);
+      if (!result.filesLeft) props.setProperty('LAST_SHEET', sheetState);
     }
     result.folderUrl = f.root.getUrl();
     result.sheetUrl = sheet.getUrl();
@@ -400,6 +401,10 @@ function spreadsheet_() {
   return made;
 }
 
+// Raise this when the sheet's layout changes, so that pasting in the new
+// script rewrites the sheet straight away.
+var SHEET_LAYOUT = 2;
+
 var REPORT_COLUMNS = [
   ['Student', 'student', 160], ['Email', 'email', 200], ['Grade now', 'gradeNow', 80], ['Grade when done', 'gradeWhenDone', 80],
   ['Project title', 'title', 220], ['Club or organization', 'with', 160], ['Start date', 'startDate', 90], ['End date', 'endDate', 90],
@@ -407,7 +412,7 @@ var REPORT_COLUMNS = [
   ['Investigation', 'investigation', 260], ['Planning', 'planning', 260], ['What they did', 'action', 260], ['Reflection', 'reflection', 260],
   ['Hours by task', 'tasks', 220], ['Advisor', 'advisor', 140], ['Advisor contact', 'advisorContact', 160], ['Links', 'links', 200],
   ['Photos and files', 'evidence', 200], ['Coordinator note', 'note', 220], ['Reviewed by', 'reviewedBy', 160], ['Admin initials', 'approvedBy', 80],
-  ['Reviewed on', 'reviewedOn', 90], ['Submitted on', 'submittedOn', 90], ['Where it came from', 'source', 160],
+  ['Reviewed at', 'reviewedOn', 120], ['Sent in at', 'submittedOn', 120], ['Where it came from', 'source', 160],
 ];
 
 var STUDENT_COLUMNS = [
@@ -456,7 +461,7 @@ function writeSheet_(spreadsheet, data, index) {
     ['Last updated: ' + updated + ' (Bangkok time). School year from ' + data.yearStart + '.'],
     ['This sheet is rewritten automatically whenever something changes on the portal. Anything typed here will be overwritten.'],
     ['To change hours or reports, use the portal. Photos and files are in the "' + SETTINGS.filesFolderName + '" folder next to this sheet.'],
-    ['Reports: ' + data.reports.length + '. Students: ' + data.students.length + '.'],
+    ['Reports: ' + data.reports.length + ', newest first (the last one sent in, approved or declined is at the top). Times are Bangkok time. Students: ' + data.students.length + '.'],
     ['Set up by the Student Council. See docs/google-drive-backup.md in the portal code.'],
   ]);
   about.getRange(1, 1).setFontWeight('bold');

@@ -160,6 +160,32 @@ test('the sheet rows carry the whole report and each student\'s totals', async (
   assert.ok(bee.target > 0);
 });
 
+test('the sheet lists the newest reports first, with Bangkok times', async () => {
+  const all = db.readCsHours();
+  const bee = all.find((e) => e.title === 'Beach clean-up');
+  const studentId = bee.studentId;
+  const base = { studentId, hours: 1, date: '2026-11-01', status: 'approved', note: '', updatedAt: '2026-11-01T00:00:00.000Z' };
+  db.writeCsHours([
+    ...all,
+    // Sent in long ago but approved just now: it should be at the top.
+    { ...base, id: 'old-approved-now', title: 'Old, approved now', createdAt: '2026-11-01T02:00:00.000Z', reviewedAt: '2099-01-01T23:30:00.000Z', reviewedBy: 'Coordinator' },
+    { ...base, id: 'old-approved-old', title: 'Old, approved long ago', createdAt: '2026-11-02T02:00:00.000Z', reviewedAt: '2026-11-03T02:00:00.000Z', reviewedBy: 'Coordinator' },
+  ]);
+  try {
+    const { reports } = (await asScript(request(app).get('/api/backup/reports'))).body;
+    assert.equal(reports[0].title, 'Old, approved now');
+    // 23:30 UTC is 06:30 the next morning in Bangkok.
+    assert.equal(reports[0].reviewedOn, '2099-01-02 06:30');
+    assert.equal(reports[0].submittedOn, '2026-11-01 09:00');
+    const at = (title) => reports.findIndex((r) => r.title === title);
+    assert.ok(at('Beach clean-up') < at('Old, approved long ago'), 'a report sent in today is above one approved last month');
+    assert.equal(reports.find((r) => r.title === 'Beach clean-up').reviewedOn, '');
+    assert.ok(!('lastChange' in reports[0]));
+  } finally {
+    db.writeCsHours(all);
+  }
+});
+
 test('each run is reported to the admin panel', async () => {
   assert.equal((await request(app).get('/api/admin/backup-status')).status, 401);
 

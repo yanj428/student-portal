@@ -569,6 +569,13 @@ router.get('/report-to-sign', requireStudentPage, (req, res) => {
 // the Google script keeps in the school's "Service hours reports" sheet
 // (routes/backup.js). Evidence is named by its path in the Drive backup
 // folder, so the sheet can link each photo to its copy there.
+// "2026-12-08 15:22" in Bangkok time, or '' when there is no time.
+function bangkokTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('sv-SE', { timeZone: 'Asia/Bangkok', hour12: false }).slice(0, 16);
+}
+
 function backupReports() {
   const yearStart = schoolYearStart();
   const school = readTargets();
@@ -611,12 +618,15 @@ function backupReports() {
         note: e.note,
         reviewedBy: entry.reviewedByRole === 'admin' ? 'Student Council' : e.reviewedBy,
         approvedBy: e.approvedBy,
-        reviewedOn: e.reviewedAt ? e.reviewedAt.slice(0, 10) : '',
-        submittedOn: (e.createdAt || '').slice(0, 10),
+        reviewedOn: bangkokTime(entry.reviewedAt),
+        submittedOn: bangkokTime(entry.resubmittedAt || entry.createdAt),
         source: e.hasReport ? 'Report on the portal' : 'School hours record',
+        lastChange: [entry.reviewedAt, entry.resubmittedAt, entry.createdAt].filter(Boolean).sort().pop() || '',
       };
     })
-    .sort((a, b) => a.student.localeCompare(b.student) || a.startDate.localeCompare(b.startDate));
+    // Newest first: a report just sent in, approved or declined goes to the top.
+    .sort((a, b) => b.lastChange.localeCompare(a.lastChange) || a.student.localeCompare(b.student))
+    .map(({ lastChange, ...row }) => row);
 
   const students = allStudents
     .filter((s) => logsServiceHours(s.grade))

@@ -149,7 +149,7 @@ by `public/post-card.js` / `post-card.css`; only club posts are coloured (a
 custom colour is applied from JS as CSS variables, since inline style
 attributes are blocked by the CSP). Students see posts on Announcements, the
 home page's plain "Latest posts" section (`news` widget) and in each club's
-box on the Clubs page. Admins see every club post under Clubs -> Club posts
+box on the Clubs page. Admins see every club post on the admin "Club posts" page
 (`public/admin/clubPosts.js`) and can remove one. The admin announcement
 endpoints (Student Council's own posts) exist but have no admin form yet.
 

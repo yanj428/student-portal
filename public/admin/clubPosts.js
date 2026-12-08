@@ -1,4 +1,4 @@
-// Club posts (Clubs page in the admin panel): what club leaders posted from
+// Club posts (its own page in the admin panel): what club leaders posted from
 // My Club on the student site. StuCo can read them all, ended ones too, and
 // remove one that should not be up. See server/routes/announcements.js.
 import { escapeHtml, getJSON, confirmDelete, renderRows, TRASH_ICON } from './api.js';

@@ -42,8 +42,49 @@ async function loadSlideArchive() {
   );
 }
 
+// Posts from the Student Council and the clubs, as cards (post-card.js),
+// with All / Student Council / Clubs filter buttons.
+let newsPosts = [];
+let newsFilter = 'all';
+
+function renderNews() {
+  const list = document.getElementById('news-list');
+  const empty = document.getElementById('news-empty');
+  const shown = newsPosts.filter((a) => newsFilter === 'all' || a.host.type === newsFilter);
+  list.innerHTML = shown.map((a) => postCardHtml(a, { id: `post-${a.id}` })).join('');
+  empty.hidden = shown.length > 0;
+}
+
+document.getElementById('news-filters').addEventListener('click', (e) => {
+  const button = e.target.closest('[data-filter]');
+  if (!button) return;
+  newsFilter = button.dataset.filter;
+  document.querySelectorAll('#news-filters [data-filter]').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+  renderNews();
+});
+
+async function loadNews() {
+  const data = await fetchJson('/api/announcements');
+  if (!data) return;
+  newsPosts = data.announcements;
+  document.getElementById('news-section').hidden = newsPosts.length === 0;
+  // The filters only help when there are posts from both.
+  document.getElementById('news-filters').hidden = !(newsPosts.some((a) => a.host.type === 'club') && newsPosts.some((a) => a.host.type === 'stuco'));
+  renderNews();
+  // A home page link points at one post: bring it into view once.
+  if (location.hash.startsWith('#post-') && !loadNews.scrolled) {
+    const target = document.getElementById(location.hash.slice(1));
+    if (target) {
+      loadNews.scrolled = true;
+      target.scrollIntoView({ block: 'start' });
+      target.classList.add('is-highlighted');
+    }
+  }
+}
+
 function loadAnnouncementsPage() {
   loadWeeklySlide();
+  loadNews();
   loadSlideArchive();
 }
 

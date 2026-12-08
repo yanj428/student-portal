@@ -183,7 +183,38 @@ async function loadQuickLinks() {
 // Each section fills itself in from the server. They run once when the page
 // loads, and again for one section whenever edit mode redraws it with options
 // that are not saved yet (see home-customize.js).
+// ---- Latest posts: what clubs posted from My Club ----------------------------
+
+const shortDate = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+const snippet = (text, max = 70) => (text.length > max ? `${text.slice(0, max).replace(/\s+\S*$/, '')}…` : text);
+
+async function loadNews() {
+  const list = document.getElementById('home-news-list');
+  if (!list) return;
+  const data = await fetchJson('/api/announcements');
+  if (!data) return;
+  const { count } = widgetSettings('news');
+  const posts = data.announcements.slice(0, count || 3);
+  list.innerHTML = posts.length
+    ? posts.map((a) => {
+        const kind = postKindOf(a);
+        const picture = a.imageUrl || a.host.logoUrl;
+        return `
+        <a class="home-news-card" href="/announcements#post-${encodeURIComponent(a.id)}">
+          ${picture ? `<span class="home-news-image${a.imageUrl ? '' : ' is-logo'}"><img src="${escapeHtml(picture)}" alt="" loading="lazy" /></span>` : ''}
+          <span class="home-news-text">
+            <small><span aria-hidden="true">${kind.icon}</span> ${escapeHtml(kind.label)} · ${escapeHtml(a.host.name)}</small>
+            <strong>${escapeHtml(a.title)}</strong>
+            <span class="home-news-body">${escapeHtml(snippet(a.body, 120))}</span>
+            <small>${escapeHtml(shortDate(a.createdAt))}${a.eventDay ? ` · on ${escapeHtml(postDay(a.eventDay))}` : ''}</small>
+          </span>
+        </a>`;
+      }).join('')
+    : '<p class="home-empty">No posts right now. Club news, sales and meetings will show up here.</p>';
+}
+
 const HOME_LOADERS = {
+  news: loadNews,
   events: loadEvents,
   clubs: loadClubs,
   service: loadCommunityService,

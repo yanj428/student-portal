@@ -122,7 +122,8 @@ name, because the person can change each year.
 
 Events (`csEvents`) are posted by StuCo in the admin panel (stored with
 `host: 'stuco'`, shown as hosted by the Student Council with the crest) or by
-club leaders from `/club-events` (`postedBy: 'leader'`). An admin makes an
+club leaders from My Club's "Community service events" tab (`/my-club`;
+the old `/club-events` redirects there; `postedBy: 'leader'`). An admin makes an
 account a leader of a club (`clubLeaders`, Clubs -> Club leaders). Every event
 has a real `eventDay`, optional time, place, spots and up to 4 pictures in
 `uploads/event-images`. Students register on Community Service -> Events
@@ -131,6 +132,26 @@ who registered. Dated events also appear on the Upcoming Events calendar
 (`server/utils/serviceEvents.js`) in their own Community Service colour.
 Posting events while testing locally rewrites `server/seed/content.json`
 (csEvents is seed-synced): restore it with `git checkout` before committing.
+
+### My Club and club posts
+
+A club leader's My Club page (`/my-club`; a leader of several clubs picks one,
+then `/my-club?club=<id>`) has two tabs: Posts and Community service events.
+Posts live in the `announcements` collection (not seed-synced;
+`server/routes/announcements.js`, `/api/my-club/posts`) with `clubId`, a
+`kind` (news, fundraiser, sale, meeting, reminder, event, or custom with the
+leader's own `customLabel` and one of `CUSTOM_ICONS`), a colour `theme` (a
+preset, `auto` = the kind's, or `custom` with `themeColor` #rrggbb), an
+optional picture (`uploads/announcements`), date, time, place, price, link
+and a `showUntil` day; after that day (or the event day) students stop seeing
+it. Any leader of the club may edit or delete its posts. Every card is drawn
+by `public/post-card.js` / `post-card.css`; only club posts are coloured (a
+custom colour is applied from JS as CSS variables, since inline style
+attributes are blocked by the CSP). Students see posts on Announcements, the
+home page's plain "Latest posts" section (`news` widget) and in each club's
+box on the Clubs page. Admins see every club post under Clubs -> Club posts
+(`public/admin/clubPosts.js`) and can remove one. The admin announcement
+endpoints (Student Council's own posts) exist but have no admin form yet.
 
 ## Security patterns already in place — don't relax without a reason
 

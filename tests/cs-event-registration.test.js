@@ -45,7 +45,7 @@ const eventBody = (fields = {}) => ({
   spots: 2, description: 'Pick up rubbish on the beach.', signupUrl: '', registrationOpen: true, ...fields,
 });
 
-test('an admin makes a club leader, who gets the My Club Events page', async () => {
+test('an admin makes a club leader, who gets the My Club page', async () => {
   const leader = await signedIn('lead.one@kpis.ac.th', 'Grade 11', 'Lena');
   const other = await signedIn('not.lead@kpis.ac.th', 'Grade 11');
 
@@ -55,10 +55,13 @@ test('an admin makes a club leader, who gets the My Club Events page', async () 
   const list = (await (await admin()).get('/api/admin/club-leaders')).body.leaders;
   assert.deepEqual(list.map((l) => [l.email, l.club]), [[leader.email, 'Green Club']]);
 
-  const page = await leader.agent.get('/club-events');
+  const page = await leader.agent.get('/my-club');
   assert.equal(page.status, 200);
-  assert.match((await leader.agent.get('/')).text, /href="\/club-events"/);
-  assert.equal((await other.agent.get('/club-events')).headers.location, '/community-service');
+  // One club: it opens straight away.
+  assert.match(page.text, /data-club-id="club-green"/);
+  assert.match((await leader.agent.get('/')).text, /href="\/my-club"/);
+  assert.equal((await leader.agent.get('/club-events')).headers.location, '/my-club');
+  assert.equal((await other.agent.get('/my-club')).headers.location, '/community-service');
   assert.equal((await other.agent.get('/api/club-events')).status, 403);
   assert.equal((await request(app).post('/api/admin/club-leaders').send({ email: leader.email, clubId: 'club-green' })).status, 401);
 });

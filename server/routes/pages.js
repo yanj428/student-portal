@@ -3,7 +3,9 @@ const db = require('../db');
 const { requireStudentPage } = require('../middleware/pageAuth');
 const { WIDGETS, JUMP_TILES, resolveLayout } = require('../utils/homeLayout');
 const { NAV_ITEMS } = require('../utils/navItems');
-const { logsServiceHours } = require('../utils/csHours');
+const { logsServiceHours, schoolToday } = require('../utils/csHours');
+const { listAnnouncements } = require('./announcements');
+const { ledClubs } = require('../utils/clubLeaders');
 
 const router = express.Router();
 
@@ -35,11 +37,40 @@ router.get('/service-report', requireStudentPage, (req, res) => {
   res.render('pages/service-report', { student: res.locals.student });
 });
 
-// Club leaders post and manage their club's community service events here.
-router.get('/club-events', requireStudentPage, (req, res) => {
-  if (!res.locals.ledClubs.length) return res.redirect('/community-service');
-  res.render('pages/club-events', { student: res.locals.student, ledClubs: res.locals.ledClubs });
+// My Club: club leaders post their club's news (fundraisers, sales, meetings,
+// reminders) and its community service events. A leader of several clubs
+// first picks one; ?club= opens it. (The page used to be /club-events.)
+router.get('/my-club', requireStudentPage, (req, res) => {
+  // The full club records (the page's ledClubs has only ids and names).
+  const led = ledClubs(res.locals.student.id).sort((a, b) => a.name.localeCompare(b.name));
+  if (!led.length) return res.redirect('/community-service');
+  const wanted = typeof req.query.club === 'string' ? req.query.club : '';
+  const club = led.length === 1 ? led[0] : led.find((c) => c.id === wanted);
+  if (wanted && !club) return res.redirect('/my-club');
+  res.render('pages/my-club', {
+    student: res.locals.student,
+    ledClubs: led,
+    club: club ? { id: club.id, name: club.name, logoUrl: club.logoUrl || '', type: clubTypeLabel(club) } : null,
+    clubSummaries: club ? [] : clubSummaries(led),
+  });
 });
+router.get('/club-events', (req, res) => res.redirect(301, '/my-club'));
+
+const clubTypeLabel = (club) => (club.type === 'community-service' ? 'Community service club' : 'After-school club');
+
+// For the club picker: how many posts are showing and events coming up.
+function clubSummaries(clubs) {
+  const today = schoolToday();
+  const events = db.readCsEvents();
+  return clubs.map((c) => ({
+    id: c.id,
+    name: c.name,
+    logoUrl: c.logoUrl || '',
+    type: clubTypeLabel(c),
+    posts: listAnnouncements({ clubId: c.id }).length,
+    events: events.filter((e) => e.clubId === c.id && e.eventDay && e.eventDay >= today).length,
+  }));
+}
 
 // Only the community service coordinator has this page; anyone else who
 // follows a link to it lands on the ordinary Community Service page.

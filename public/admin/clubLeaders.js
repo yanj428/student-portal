@@ -1,7 +1,7 @@
 import { escapeHtml, getJSON, sendJSON, del } from './api.js';
 
 // Club leaders: accounts that can post their club's community service events
-// on the student site (the My Club Events page).
+// on the student site (the My Club page).
 
 const form = document.getElementById('club-leader-form');
 const clubSelect = document.getElementById('club-leader-club');

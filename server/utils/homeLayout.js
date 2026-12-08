@@ -2,6 +2,7 @@
 // content options each one has.
 const WIDGETS = [
   { id: 'hero', title: 'Welcome banner' },
+  { id: 'news', title: 'Latest posts' },
   { id: 'jump', title: 'Jump to' },
   { id: 'links', title: 'Quick links' },
   { id: 'events', title: 'Coming up' },
@@ -32,6 +33,7 @@ const CLUB_TYPES = ['all', 'community-service', 'after-school'];
 // not in the list (a link or club added later) simply goes after the ones that are.
 const DEFAULT_SETTINGS = {
   hero: { showDate: true, showButtons: true, showCrest: true, buttons: ['lunch'] }, // buttons in the order shown (this week's slide is the Announcements page's job now)
+  news: { count: 3 },
   jump: { tiles: ['announcements', 'lunch', 'calendar', 'clubs', 'voice', 'links'] }, // in the order shown
   events: { count: 3, showSubtitle: true },
   clubs: { type: 'all', count: 5, showNames: true, showMore: true, order: [] },
@@ -65,6 +67,11 @@ const VALIDATORS = {
       return { error: "Choose up to " + HERO_BUTTON_MAX + " banner buttons from the list." };
     }
     return { settings: { showDate: s.showDate, showButtons: s.showButtons, showCrest: s.showCrest, buttons: s.buttons } };
+  },
+  news(input, base) {
+    const s = { ...base, ...pick(input, ['count']) };
+    if (!isIntBetween(s.count, 1, 6)) return { error: 'Show between 1 and 6 posts.' };
+    return { settings: { count: s.count } };
   },
   jump(input, base) {
     const tiles = input && input.tiles !== undefined ? input.tiles : base.tiles;
@@ -115,13 +122,16 @@ function resolveSettings(saved) {
 }
 
 // A saved layout turned into the full, safe picture: every widget appears once
-// in the saved order, and any widget added to the site later is appended in
-// its standard place instead of silently missing from the student's page.
+// in the saved order, and any widget added to the site later goes in its
+// standard place (right after the widget it follows by default) instead of
+// silently missing from the student's page.
 function resolveLayout(saved) {
   const savedOrder = saved && Array.isArray(saved.order) ? saved.order.filter(isKnown) : [];
   const order = [...new Set(savedOrder)];
-  IDS.forEach((id) => {
-    if (!order.includes(id)) order.push(id);
+  IDS.forEach((id, i) => {
+    if (order.includes(id)) return;
+    const before = IDS.slice(0, i).reverse().find((prev) => order.includes(prev));
+    order.splice(before ? order.indexOf(before) + 1 : 0, 0, id);
   });
   const hidden = saved && Array.isArray(saved.hidden) ? [...new Set(saved.hidden.filter(isKnown))] : [];
   return { order, hidden, settings: resolveSettings(saved && saved.settings) };

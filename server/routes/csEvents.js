@@ -16,7 +16,7 @@ const router = express.Router();
 
 // Community service events ("Open opportunities"). Admins post them in the
 // admin panel with a free-text date; club leaders post their own club's events
-// from the My Club Events page with a real date, time, place and number of
+// from the My Club page with a real date, time, place and number of
 // spots. Students register for them on the site.
 
 const registrationsFor = (eventId, all = db.readCsEventRegistrations()) => all.filter((r) => r.eventId === eventId);
@@ -187,7 +187,7 @@ router.put('/api/admin/cs-events/:id', requireAdmin, (req, res) => {
   if (!event) return res.status(404).json({ error: 'Event not found.' });
   // A club leader's event belongs to their club; they change it from My Club
   // Events (admins can still remove it).
-  if (event.postedBy === 'leader') return res.status(409).json({ error: "This is a club leader's event; they change it from My Club Events." });
+  if (event.postedBy === 'leader') return res.status(409).json({ error: "This is a club leader's event; they change it from My Club." });
 
   const clubs = db.readClubs();
   // Saving from the admin panel makes it StuCo's own event, including one an

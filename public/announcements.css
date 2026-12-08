@@ -106,3 +106,17 @@
 .slide-embed-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .slide-embed-open { display: inline-block; margin-top: 12px; font-size: 14px; font-weight: 600; color: var(--primary); text-decoration: none; }
 .slide-embed-open:hover { text-decoration: underline; }
+
+/* Posts from the Student Council and the clubs (cards: post-card.css) */
+.news-section { margin-top: 26px; }
+.news-section[hidden], .news-filters[hidden], #news-empty[hidden] { display: none; }
+.news-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.news-head .archive-heading { margin: 0; }
+.news-filters { display: flex; gap: 6px; flex-wrap: wrap; }
+.news-filters button {
+  padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface);
+  font: inherit; font-size: 13.5px; font-weight: 600; color: var(--text); cursor: pointer;
+}
+.news-filters button:hover { border-color: var(--primary-light); }
+.news-filters button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: #fff; }
+#news-list .post-card { scroll-margin-top: 20px; }

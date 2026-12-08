@@ -1,0 +1,77 @@
+/* Announcement post cards (public/post-card.js). Each colour sets the main
+   colour, a soft tint and a dark ink; --post-on is the text on the main
+   colour. The colour classes come after .post-card so that they win over its
+   default. A custom colour arrives as --post-a (set by post-card.js) and the
+   tint and ink are mixed from it. */
+.post-card {
+  --post-a: #3366D6; --post-soft: #EBF1FD; --post-ink: #1F45A0; --post-on: #fff;
+  display: flex; flex-direction: column; min-width: 0;
+  background: #fff; border: 1px solid var(--border); border-radius: 18px; overflow: hidden;
+  box-shadow: 0 6px 18px rgba(40, 20, 30, 0.06);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.post-card:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(40, 20, 30, 0.1); }
+.post-card.is-pinned { outline: 2px solid #F0C870; outline-offset: -2px; }
+.post-card.is-highlighted { outline: 3px solid var(--post-a); outline-offset: -3px; }
+
+.post-theme-rose { --post-a: #E2456B; --post-soft: #FDEEF2; --post-ink: #9B1C3D; }
+.post-theme-orange { --post-a: #EE7A2F; --post-soft: #FEF2E7; --post-ink: #A04A0E; }
+.post-theme-gold { --post-a: #D99A16; --post-soft: #FDF6E1; --post-ink: #7A5508; }
+.post-theme-green { --post-a: #2E9E5B; --post-soft: #EAF7EF; --post-ink: #1C6B3C; }
+.post-theme-teal { --post-a: #138F96; --post-soft: #E6F6F6; --post-ink: #0C5F64; }
+.post-theme-blue { --post-a: #3366D6; --post-soft: #EBF1FD; --post-ink: #1F45A0; }
+.post-theme-custom { --post-soft: color-mix(in srgb, var(--post-a) 14%, #fff); --post-ink: color-mix(in srgb, var(--post-a) 70%, #000); }
+.post-theme-purple { --post-a: #7B4BD1; --post-soft: #F2ECFD; --post-ink: #512A9C; }
+
+.post-theme-plain { --post-a: #F6F0F1; --post-soft: #F6F0F1; --post-ink: var(--text); --post-on: var(--text); }
+.post-theme-plain .post-band { border-bottom: 1px solid var(--border); }
+.post-theme-plain .post-button, .post-theme-plain .post-chip-price { background: var(--primary); color: #fff; }
+
+.post-band {
+  display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+  background: var(--post-a); color: var(--post-on, #fff);
+}
+.post-host-logo {
+  width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%; object-fit: contain;
+  background: #fff; padding: 3px; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.6);
+}
+.post-host-initials { display: inline-flex; align-items: center; justify-content: center; padding: 0; color: var(--post-ink); font-weight: 800; font-size: 13px; }
+.post-host { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.25; }
+.post-host strong { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.post-host small { font-size: 12px; opacity: 0.92; }
+.post-kind {
+  display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;
+  padding: 5px 11px; border-radius: 999px; background: rgba(255, 255, 255, 0.95); color: var(--post-ink);
+  font-size: 12.5px; font-weight: 700;
+}
+
+.post-image { display: block; background: var(--post-soft); }
+.post-image img { display: block; width: 100%; max-height: 340px; object-fit: cover; }
+
+.post-content { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 16px; flex: 1; }
+.post-content h3 { margin: 0; font-size: 19px; line-height: 1.3; color: var(--text); overflow-wrap: anywhere; }
+.post-body { margin: 0; white-space: pre-line; line-height: 1.55; font-size: 14.5px; color: var(--text); overflow-wrap: anywhere; }
+.post-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.post-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px;
+  background: var(--post-soft); color: var(--post-ink); font-size: 13px; font-weight: 600; overflow-wrap: anywhere;
+}
+.post-chip-price { background: var(--post-a); color: var(--post-on, #fff); }
+.post-button {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px;
+  padding: 9px 16px; border-radius: 999px; background: var(--post-a); color: var(--post-on, #fff);
+  font-weight: 700; font-size: 14px; text-decoration: none;
+}
+.post-button:hover { filter: brightness(0.92); }
+.post-footer { margin: auto 0 0; padding-top: 2px; font-size: 12px; color: var(--text-muted); }
+
+/* A grid of cards: two across on wide screens. */
+.post-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+.post-grid:empty { display: none; }
+@media (max-width: 560px) {
+  .post-grid { grid-template-columns: 1fr; }
+  .post-content h3 { font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .post-card, .post-card:hover { transition: none; transform: none; }
+}

@@ -43,6 +43,7 @@
       { type: 'checks', key: 'buttons', label: 'Which buttons (up to ' + heroButtonMax + ')', options: heroButtons.map((b) => ({ value: b.id, label: b.title })), max: heroButtonMax },
       { type: 'check', key: 'showCrest', label: 'Show the school crest' },
     ],
+    news: () => [{ type: 'select', key: 'count', label: 'How many to show', number: true, options: COUNT_OPTIONS([1, 2, 3, 4, 5, 6]) }],
     jump: () => [{ type: 'checks', key: 'tiles', label: 'Tiles to show', options: jumpTiles.map((t) => ({ value: t.id, label: t.title })) }],
     events: () => [
       { type: 'select', key: 'count', label: 'How many events', number: true, options: COUNT_OPTIONS([1, 2, 3, 4, 5, 6, 8, 10]) },

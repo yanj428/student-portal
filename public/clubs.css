@@ -138,3 +138,9 @@
   .club-grid { grid-template-columns: 1fr; }
   .club-dialog { padding: 22px 18px; }
 }
+/* A club's latest posts, at the bottom of its window. */
+.club-posts { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border); }
+.club-posts[hidden] { display: none; }
+.club-posts h3 { margin: 0 0 12px; font-size: 16px; }
+.club-posts-list { display: flex; flex-direction: column; gap: 12px; }
+.club-posts-list .post-card:hover { transform: none; }

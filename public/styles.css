@@ -949,5 +949,21 @@ html, body {
 .home-hours-pending { font-size: 13.5px; color: #633806; }
 
 /* The UN's required note wherever the SDG icons appear */
-.sdg-notice { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-muted); }
-.sdg-notice a { color: inherit; }
+
+/* Home: Latest posts (clubs' posts from My Club). Kept plain, like the rest
+   of the home page: white cards, the picture or club logo, muted labels. */
+.home-news { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.home-news-card {
+  display: flex; gap: 14px; padding: 14px; min-width: 0;
+  border-radius: var(--radius-md); background: var(--surface); border: 1.3px solid var(--border);
+  color: var(--text); text-decoration: none;
+}
+.home-news-card:hover { border-color: var(--primary-light); }
+.home-news-image { flex: 0 0 96px; height: 84px; border-radius: 12px; overflow: hidden; background: #F3EEEE; }
+.home-news-image img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.home-news-image.is-logo { flex-basis: 56px; height: 56px; border-radius: 50%; border: 1px solid var(--border); background: #fff; }
+.home-news-image.is-logo img { object-fit: contain; padding: 4px; }
+.home-news-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.home-news-text small { color: var(--text-muted); font-size: 12.5px; font-weight: 600; }
+.home-news-text strong { font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+.home-news-body { font-size: 14px; color: var(--text-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

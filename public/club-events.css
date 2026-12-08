@@ -1,4 +1,4 @@
-/* My Club Events: club leaders post their club's community service events. */
+/* My Club, community service events tab: club leaders post their club's events. */
 /* The hidden attribute must win over the buttons' own display. */
 .ce-form [hidden], .sh-panel [hidden] { display: none !important; }
 .ce-form { max-width: 860px; }

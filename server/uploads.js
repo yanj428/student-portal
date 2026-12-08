@@ -17,7 +17,9 @@ const QUICK_LINK_LOGO_SUBDIR = 'quick-link-logos';
 // They are meant for every student to see, so they live in the public uploads.
 const EVENT_IMAGE_SUBDIR = 'event-images';
 const CALENDAR_SUBDIR = 'calendar';
-for (const subdir of [LUNCH_SUBDIR, CLUB_LOGO_SUBDIR, COUNCIL_PHOTO_SUBDIR, CALENDAR_SUBDIR, QUICK_LINK_LOGO_SUBDIR, EVENT_IMAGE_SUBDIR]) {
+// Pictures on announcement and club posts.
+const ANNOUNCEMENT_IMAGE_SUBDIR = 'announcements';
+for (const subdir of [LUNCH_SUBDIR, CLUB_LOGO_SUBDIR, COUNCIL_PHOTO_SUBDIR, CALENDAR_SUBDIR, QUICK_LINK_LOGO_SUBDIR, EVENT_IMAGE_SUBDIR, ANNOUNCEMENT_IMAGE_SUBDIR]) {
   fs.mkdirSync(path.join(UPLOADS_DIR, subdir), { recursive: true });
 }
 
@@ -106,12 +108,14 @@ module.exports = {
   CALENDAR_SUBDIR,
   QUICK_LINK_LOGO_SUBDIR,
   EVENT_IMAGE_SUBDIR,
+  ANNOUNCEMENT_IMAGE_SUBDIR,
   // The lunch menu can also be a PDF.
   lunchImageUpload: makeImageUpload(10, LUNCH_SUBDIR, { allowPdf: true }),
   clubLogoUpload: makeImageUpload(4, CLUB_LOGO_SUBDIR),
   councilPhotoUpload: makeImageUpload(4, COUNCIL_PHOTO_SUBDIR),
   quickLinkLogoUpload: makeImageUpload(4, QUICK_LINK_LOGO_SUBDIR),
   eventImageUpload: makeImageUpload(8, EVENT_IMAGE_SUBDIR),
+  announcementImageUpload: makeImageUpload(8, ANNOUNCEMENT_IMAGE_SUBDIR),
   // A full-page calendar scan, so a larger cap than the logos and photos.
   calendarImageUpload: makeImageUpload(10, CALENDAR_SUBDIR),
   memoryImageUpload: makeImageUpload(8),

@@ -151,7 +151,7 @@ export async function loadCsEvents() {
       <p class="simple-item-body">${escapeHtml(event.description)}</p>
       ${event.images.length ? `<div class="cs-event-thumbs">${event.images.map((img) => `<a href="${escapeHtml(img.url)}" target="_blank" rel="noopener"><img src="${escapeHtml(img.url)}" alt="" /></a>`).join('')}</div>` : ''}
       <div class="item-meta">
-        <span>${event.spots ? `${event.registeredCount} of ${event.spots} spots taken` : `${event.registeredCount} registered`}${byLeader ? ' &middot; posted by a club leader (they edit it from My Club Events)' : ''}</span>
+        <span>${event.spots ? `${event.registeredCount} of ${event.spots} spots taken` : `${event.registeredCount} registered`}${byLeader ? ' &middot; posted by a club leader (they edit it from My Club)' : ''}</span>
         ${event.registeredCount ? `<button type="button" class="btn ghost cs-event-regs-btn">See who registered</button>` : ''}
       </div>
       <ol class="cs-event-regs" hidden></ol>

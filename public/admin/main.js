@@ -7,6 +7,7 @@ import { loadVoicePending } from './voice.js';
 import { loadCurrentSlide, loadSlideArchive } from './slides.js';
 import { loadClubs } from './clubs.js';
 import { loadClubLeaders } from './clubLeaders.js';
+import { loadClubPosts } from './clubPosts.js';
 import { loadCsEvents } from './csEvents.js';
 import { loadCsResources } from './csResources.js';
 import { loadCalendarEvents } from './calendarEvents.js';
@@ -29,6 +30,7 @@ initAuth((session) => {
     loadSlideArchive,
     loadClubs,
     loadClubLeaders,
+    loadClubPosts,
     loadCsEvents,
     loadCsResources,
     loadCalendarEvents,

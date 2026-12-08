@@ -26,7 +26,7 @@ function requireStudentPage(req, res, next) {
 
   res.locals.student = pub;
   res.locals.navBadges = navBadges(student, db.readCsHours());
-  // Club leaders get a My Club Events page for posting their club's events.
+  // Club leaders get a My Club page for posting their club's events.
   res.locals.ledClubs = ledClubs(student.id).map((c) => ({ id: c.id, name: c.name }));
   next();
 }

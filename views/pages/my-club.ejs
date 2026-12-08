@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<%- include('../partials/head-links', { pageTitle: club ? club.name + ' · My Club' : 'My Club', pageCss: 'service-hours.css' }) %>
+  <link rel="stylesheet" href="club-events.css" />
+  <link rel="stylesheet" href="post-card.css" />
+  <link rel="stylesheet" href="my-club.css" />
+</head>
+<body>
+  <div class="app">
+<%- include('../partials/sidebar', { activePage: 'my-club' }) %>
+    <main class="main">
+<%- include('../partials/topbar', { student }) %>
+<% if (!club) { %>
+      <section class="page-header">
+        <h1>My Club</h1>
+        <p>You lead <%= ledClubs.length %> clubs. Pick one to post news, fundraisers, sales, meetings and reminders, or its community service events.</p>
+      </section>
+
+      <div class="mc-picker">
+<% clubSummaries.forEach(function (c) { %>        <a class="mc-pick" href="/my-club?club=<%= encodeURIComponent(c.id) %>">
+<% if (c.logoUrl) { %>          <img class="mc-pick-logo" src="<%= c.logoUrl %>" alt="" />
+<% } else { %>          <span class="mc-pick-logo mc-initials" aria-hidden="true"><%= c.name.split(/\s+/).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase() %></span>
+<% } %>          <span class="mc-pick-text">
+            <strong><%= c.name %></strong>
+            <small><%= c.type %></small>
+            <span class="mc-pick-stats">
+              <span><%= c.posts %> <%= c.posts === 1 ? 'post' : 'posts' %> showing</span>
+              <span><%= c.events %> service <%= c.events === 1 ? 'event' : 'events' %> coming up</span>
+            </span>
+          </span>
+          <span class="mc-pick-go" aria-hidden="true">&rarr;</span>
+        </a>
+<% }) %>      </div>
+<% } else { %>
+      <section class="mc-hero" data-club-id="<%= club.id %>" data-club-name="<%= club.name %>" data-club-logo="<%= club.logoUrl %>">
+<% if (ledClubs.length > 1) { %>        <a class="mc-switch" href="/my-club">&larr; All my clubs</a>
+<% } %>        <div class="mc-hero-main">
+<% if (club.logoUrl) { %>          <img class="mc-hero-logo" src="<%= club.logoUrl %>" alt="<%= club.name %> logo" />
+<% } else { %>          <span class="mc-hero-logo mc-initials" aria-hidden="true"><%= club.name.split(/\s+/).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase() %></span>
+<% } %>          <div>
+            <p class="mc-hero-kicker">My Club · <%= club.type %></p>
+            <h1><%= club.name %></h1>
+          </div>
+        </div>
+        <div class="mc-tabs" role="tablist" aria-label="What to post">
+          <button type="button" class="mc-tab" role="tab" id="mc-tab-posts" aria-controls="mc-posts" aria-selected="true" data-tab="posts">Posts</button>
+          <button type="button" class="mc-tab" role="tab" id="mc-tab-events" aria-controls="mc-events" aria-selected="false" data-tab="events">Community service events</button>
+        </div>
+      </section>
+
+      <section id="mc-posts" role="tabpanel" aria-labelledby="mc-tab-posts">
+        <div class="mc-compose">
+          <form class="sr-section mc-form" id="mc-form" novalidate>
+            <h2 class="sr-step" id="mc-form-title"><span>+</span>New post</h2>
+            <p class="mc-hint">Posts show on the Announcements page, on the home page and in your club's box on the Clubs page.</p>
+
+            <fieldset class="mc-fieldset">
+              <legend>What kind of post?</legend>
+              <div class="mc-kinds" id="mc-kinds"></div>
+              <div class="mc-custom" id="mc-custom" hidden>
+                <label class="hrs-field"><span>Your label</span><input class="hrs-input" id="mc-custom-label" maxlength="24" placeholder="e.g. Tryouts, Competition, Workshop" /></label>
+                <div class="hrs-field">
+                  <span>Icon</span>
+                  <div class="mc-icons" id="mc-icons" role="radiogroup" aria-label="Icon"></div>
+                </div>
+              </div>
+            </fieldset>
+
+            <label class="hrs-field"><span>Title</span><input class="hrs-input" id="mc-title" maxlength="120" placeholder="e.g. Christmas cookie sale!" required /></label>
+            <label class="hrs-field"><span>Message</span><textarea class="hrs-input sr-text" id="mc-body" maxlength="3000" placeholder="What's happening, and why should people come?" required></textarea></label>
+
+            <fieldset class="mc-fieldset">
+              <legend>Colour</legend>
+              <div class="mc-themes">
+                <div class="mc-themes" id="mc-themes"></div>
+                <input type="color" class="mc-color" id="mc-color" value="#8b1e3f" aria-label="Your colour" hidden />
+              </div>
+            </fieldset>
+
+            <div class="hrs-field">
+              <span>Picture or poster <small>(optional)</small></span>
+              <div class="mc-picture">
+                <label class="hrs-btn ghost sr-upload" id="mc-picture-add"><input type="file" accept="image/*" id="mc-picture-input" /><span id="mc-picture-label">Add a picture</span></label>
+                <button type="button" class="hrs-link danger" id="mc-picture-remove" hidden>Remove picture</button>
+              </div>
+            </div>
+
+            <details class="mc-details" id="mc-details-box">
+              <summary>Date, place and price <small>(optional)</small></summary>
+              <div class="mc-grid">
+                <label class="hrs-field"><span>Date</span><input class="hrs-input" type="date" id="mc-day" /></label>
+                <label class="hrs-field"><span>Time</span><input class="hrs-input" id="mc-time" maxlength="60" placeholder="e.g. 12:00 - 12:45" /></label>
+                <label class="hrs-field"><span>Place</span><input class="hrs-input" id="mc-location" maxlength="120" placeholder="e.g. Canteen, Room 204" /></label>
+                <label class="hrs-field"><span>Price</span><input class="hrs-input" id="mc-price" maxlength="40" placeholder="e.g. 30 THB, 2 for 50" /></label>
+              </div>
+            </details>
+
+            <details class="mc-details" id="mc-link-box">
+              <summary>A button with a link <small>(optional)</small></summary>
+              <div class="mc-grid mc-grid-2">
+                <label class="hrs-field"><span>Link</span><input class="hrs-input" id="mc-link" maxlength="500" placeholder="e.g. forms.gle/..." /></label>
+                <label class="hrs-field"><span>Button text</span><input class="hrs-input" id="mc-link-label" maxlength="40" placeholder="e.g. Pre-order here" /></label>
+              </div>
+            </details>
+
+            <label class="hrs-field mc-until"><span>Show until <small>(optional)</small></span><input class="hrs-input" type="date" id="mc-until" />
+              <small class="mc-hint">After this day students stop seeing it. Left blank, a post with a date shows until that day; one without stays until you remove it.</small>
+            </label>
+
+            <p class="hrs-error" id="mc-error" role="alert" hidden></p>
+            <div class="hrs-form-buttons">
+              <button type="button" class="hrs-btn ghost" id="mc-cancel" hidden>Cancel edit</button>
+              <button type="submit" class="hrs-btn primary" id="mc-submit">Post it</button>
+            </div>
+          </form>
+
+          <aside class="mc-preview" aria-label="Preview">
+            <p class="cs-label">Preview: how students will see it</p>
+            <div id="mc-preview"></div>
+          </aside>
+        </div>
+
+        <section class="mc-list-section">
+          <h2 class="cs-label">Your club's posts</h2>
+          <div class="post-grid" id="mc-list"></div>
+          <p class="sh-empty-line" id="mc-empty" hidden>Nothing posted yet. Your first post will show here.</p>
+        </section>
+      </section>
+
+      <section id="mc-events" role="tabpanel" aria-labelledby="mc-tab-events" hidden>
+        <p class="mc-hint mc-events-hint">Volunteering events students sign up for. They appear under Open opportunities on the Community Service page, where students register. For sales, fundraisers and meetings, use Posts.</p>
+        <form class="sr-section ce-form" id="ce-form" novalidate>
+          <h2 class="sr-step" id="ce-form-title"><span>+</span>Post an event</h2>
+          <input type="hidden" id="ce-club" value="<%= club.id %>" />
+          <label class="hrs-field"><span>Event title</span><input class="hrs-input" id="ce-title" maxlength="200" placeholder="e.g. Beach clean-up at Bang Saen" required /></label>
+          <div class="ce-grid">
+            <label class="hrs-field"><span>Date</span><input class="hrs-input" type="date" id="ce-day" required /></label>
+            <label class="hrs-field"><span>Time <small>(optional)</small></span><input class="hrs-input" id="ce-time" maxlength="60" placeholder="e.g. 8:00 AM - 12:00 PM" /></label>
+            <label class="hrs-field"><span>Place <small>(optional)</small></span><input class="hrs-input" id="ce-location" maxlength="120" placeholder="e.g. Meet at the school gate" /></label>
+            <label class="hrs-field"><span>Spots <small>(blank = no limit)</small></span><input class="hrs-input" type="number" id="ce-spots" min="1" max="1000" step="1" inputmode="numeric" placeholder="No limit" /></label>
+          </div>
+          <label class="hrs-field"><span>Description</span><textarea class="hrs-input sr-text" id="ce-description" maxlength="2000" required></textarea></label>
+          <div class="hrs-field">
+            <span>Photos or posters <small>(optional, up to 4)</small></span>
+            <div class="ce-images" id="ce-images"></div>
+            <label class="hrs-btn ghost sr-upload" id="ce-add-images"><input type="file" accept="image/*" multiple id="ce-image-input" />Add pictures</label>
+          </div>
+          <label class="hrs-field"><span>Extra sign-up form <small>(optional, if your club also needs one)</small></span><input class="hrs-input" id="ce-signup" maxlength="500" placeholder="https://..." /></label>
+          <label class="sh-only-behind"><input type="checkbox" id="ce-open" checked /> Registration is open</label>
+          <p class="hrs-error" id="ce-error" role="alert" hidden></p>
+          <div class="hrs-form-buttons">
+            <button type="button" class="hrs-btn ghost" id="ce-cancel" hidden>Cancel edit</button>
+            <button type="submit" class="hrs-btn primary" id="ce-submit">Post event</button>
+          </div>
+        </form>
+
+        <section class="sh-panel">
+          <h2 class="cs-label ce-heading">Upcoming</h2>
+          <div class="ce-list" id="ce-upcoming"></div>
+          <p class="sh-empty-line" id="ce-upcoming-empty" hidden>No upcoming events. Post one above.</p>
+          <h2 class="cs-label ce-heading">Past</h2>
+          <div class="ce-list" id="ce-past"></div>
+          <p class="sh-empty-line" id="ce-past-empty" hidden>No past events yet.</p>
+        </section>
+      </section>
+<% } %>
+    </main>
+  </div>
+
+  <script src="common.js"></script>
+<% if (club) { %>  <script src="hours-shared.js"></script>
+  <script src="post-card.js"></script>
+  <script src="club-events.js"></script>
+  <script src="my-club.js"></script>
+<% } %>
+</body>
+</html>

@@ -61,7 +61,22 @@ function detailsHtml(club) {
       <div class="club-dialog-links">
         ${primaryUrl ? `<a class="club-primary-link" href="${escapeHtml(primaryUrl)}" target="_blank" rel="noopener">${escapeHtml(primaryLabel)}${ARROW_ICON}</a>` : ''}
         ${club.instagramUrl ? `<a class="club-secondary-link" href="${escapeHtml(club.instagramUrl)}" target="_blank" rel="noopener">${INSTAGRAM_ICON}<span>Instagram</span></a>` : ''}
-      </div>` : ''}`;
+      </div>` : ''}
+    <div class="club-posts" id="club-posts" hidden>
+      <h3>Latest from ${escapeHtml(club.name)}</h3>
+      <div class="club-posts-list" id="club-posts-list"></div>
+    </div>`;
+}
+
+// The club's own posts (fundraisers, sales, meetings...), newest first.
+async function loadClubPosts(id) {
+  const data = await fetchJson(`/api/announcements?club=${encodeURIComponent(id)}`);
+  const box = document.getElementById('club-posts');
+  // Another club may have been opened while this was loading.
+  if (!data || !box || !dialog.open || dialog.dataset.clubId !== id) return;
+  const posts = data.announcements.slice(0, 3);
+  box.hidden = posts.length === 0;
+  document.getElementById('club-posts-list').innerHTML = posts.map((p) => postCardHtml(p)).join('');
 }
 
 const dialog = document.getElementById('club-dialog');
@@ -73,8 +88,10 @@ function openClub(id, button) {
   if (!club) return;
   opener = button;
   dialogBody.innerHTML = detailsHtml(club);
+  dialog.dataset.clubId = id;
   dialog.showModal();
   dialog.scrollTop = 0;
+  loadClubPosts(id);
 }
 document.getElementById('club-dialog-close').addEventListener('click', () => dialog.close());
 // A click on the dimmed area outside the window closes it.

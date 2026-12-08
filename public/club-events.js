@@ -1,5 +1,6 @@
-// My Club Events: a club leader posts, edits and removes their club's community
-// service events, and sees who registered for each.
+// My Club, "Community service events" tab: a club leader posts, edits and
+// removes the open club's community service events, and sees who registered
+// for each. (#ce-club holds the open club.)
 
 const ce = {
   form: document.getElementById('ce-form'),
@@ -245,7 +246,7 @@ ce.form.addEventListener('submit', async (e) => {
 async function loadClubEvents() {
   const data = await fetchJson('/api/club-events');
   if (!data) return;
-  ceEvents = data.events;
+  ceEvents = data.events.filter((e) => e.clubId === ce.club.value);
   ceToday = data.today;
   if (!ceEditingId) ce.day.min = ceToday;
   renderCeEvents();

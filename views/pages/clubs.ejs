@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <%- include('../partials/head-links', { pageTitle: 'Clubs', pageCss: 'clubs.css' }) %>
+  <link rel="stylesheet" href="post-card.css" />
 </head>
 <body>
   <div class="app">
@@ -28,11 +29,11 @@
         <button type="button" class="club-dialog-close" id="club-dialog-close" aria-label="Close">&times;</button>
         <div id="club-dialog-body"></div>
       </dialog>
-<%- include('../partials/sdg-notice') %>
     </main>
   </div>
 
   <script src="common.js"></script>
+  <script src="post-card.js"></script>
   <script src="clubs.js"></script>
 </body>
 </html>

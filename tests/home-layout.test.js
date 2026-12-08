@@ -15,7 +15,7 @@ test.after(() => {
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
-const DEFAULT_ORDER = ['hero', 'jump', 'links', 'events', 'clubs', 'service'];
+const DEFAULT_ORDER = ['hero', 'news', 'jump', 'links', 'events', 'clubs', 'service'];
 const STANDARD = { order: DEFAULT_ORDER, hidden: [], settings: DEFAULT_SETTINGS };
 const orderAndHidden = (layout) => ({ order: layout.order, hidden: layout.hidden });
 let counter = 0;
@@ -44,14 +44,14 @@ test('a student who has never customized gets the standard layout', async () => 
   const res = await agent.get('/api/home-layout');
   assert.equal(res.status, 200);
   assert.deepEqual(res.body.layout, STANDARD);
-  assert.equal(res.body.widgets.length, 6);
+  assert.equal(res.body.widgets.length, 7);
   assert.equal(res.body.jumpTiles.length, 8);
 });
 
 test('Quick links sits right below Jump to on the standard home page', async () => {
   const { agent } = await signedInStudent();
   const page = pageLayout((await agent.get('/')).text);
-  assert.deepEqual(page.order.slice(0, 3), ['hero', 'jump', 'links']);
+  assert.deepEqual(page.order.slice(0, 4), ['hero', 'news', 'jump', 'links']);
 });
 
 test('the home layout needs a signed-in student', async () => {
@@ -62,7 +62,7 @@ test('the home layout needs a signed-in student', async () => {
 
 test('a saved order and hidden widget are kept and the home page is drawn that way', async () => {
   const { agent } = await signedInStudent();
-  const order = ['links', 'clubs', 'events', 'hero', 'jump', 'service'];
+  const order = ['links', 'clubs', 'events', 'hero', 'news', 'jump', 'service'];
   const put = await agent.put('/api/home-layout').send({ order, hidden: ['clubs'] });
   assert.equal(put.status, 200);
   assert.deepEqual(orderAndHidden((await agent.get('/api/home-layout')).body.layout), { order, hidden: ['clubs'] });
@@ -74,7 +74,7 @@ test('a saved order and hidden widget are kept and the home page is drawn that w
 
 test('invalid layouts are refused and change nothing', async () => {
   const { agent } = await signedInStudent();
-  const good = ['events', 'hero', 'jump', 'clubs', 'service', 'links'];
+  const good = ['events', 'hero', 'news', 'jump', 'clubs', 'service', 'links'];
   await agent.put('/api/home-layout').send({ order: good, hidden: [] });
 
   const bad = [
@@ -109,8 +109,14 @@ test("one student's layout does not change another's", async () => {
 
 test('a widget added to the site later still shows for students with an older saved layout', () => {
   const layout = resolveLayout({ order: ['links', 'jump'], hidden: ['ghost'] });
-  assert.deepEqual(layout.order, ['links', 'jump', 'hero', 'events', 'clubs', 'service']);
+  assert.deepEqual(layout.order, ['hero', 'news', 'links', 'events', 'clubs', 'service', 'jump']);
   assert.deepEqual(layout.hidden, []);
+
+  // A layout saved before Latest posts existed gets it right under the
+  // banner, where it is by default.
+  const older = resolveLayout({ order: ['hero', 'jump', 'links', 'events', 'clubs', 'service'], hidden: ['clubs'] });
+  assert.deepEqual(older.order, DEFAULT_ORDER);
+  assert.deepEqual(older.hidden, ['clubs']);
 });
 
 test('removing a student also removes their saved layout', async () => {
@@ -132,7 +138,7 @@ test('hiding every widget still leaves the page and a way back', async () => {
 
 test('the welcome banner can be hidden and moved like any other part of the page', async () => {
   const { agent } = await signedInStudent();
-  const order = ['jump', 'events', 'clubs', 'service', 'links', 'hero'];
+  const order = ['jump', 'news', 'events', 'clubs', 'service', 'links', 'hero'];
   await agent.put('/api/home-layout').send({ order, hidden: [] });
   assert.equal(pageLayout((await agent.get('/')).text).order.at(-1), 'hero', 'the banner is now last');
 

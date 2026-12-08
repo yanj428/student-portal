@@ -550,6 +550,9 @@ const clubLeaders = jsonCollection('clubLeaders');
 // The photos and PDFs attached to service reports: who uploaded each one and
 // whether a saved report uses it (the files themselves are in cs-evidence/).
 const csEvidence = jsonCollection('csEvidence');
+// Announcement posts, from the Student Council and from club leaders. Not in
+// the content seed: they are news, not lasting site content.
+const announcements = jsonCollection('announcements');
 // One row: how the last copy to Google Drive went (see routes/backup.js).
 const backupStatus = jsonCollection('backupStatus');
 
@@ -662,6 +665,8 @@ module.exports = {
   writeClubLeaders: clubLeaders.write,
   readCsEvidence: csEvidence.read,
   writeCsEvidence: csEvidence.write,
+  readAnnouncements: announcements.read,
+  writeAnnouncements: announcements.write,
   readBackupStatus: () => backupStatus.read()[0] || null,
   writeBackupStatus: (status) => backupStatus.write([{ ...status, id: 'drive' }]),
 

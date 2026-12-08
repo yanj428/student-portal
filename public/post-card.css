@@ -22,6 +22,8 @@
 .post-theme-blue { --post-a: #3366D6; --post-soft: #EBF1FD; --post-ink: #1F45A0; }
 .post-theme-custom { --post-soft: color-mix(in srgb, var(--post-a) 14%, #fff); --post-ink: color-mix(in srgb, var(--post-a) 70%, #000); }
 .post-theme-purple { --post-a: #7B4BD1; --post-soft: #F2ECFD; --post-ink: #512A9C; }
+/* Community service events, from StuCo or a club: always the school's red. */
+.post-theme-school { --post-a: var(--primary); --post-soft: var(--primary-tint); --post-ink: var(--primary-dark); }
 
 .post-theme-plain { --post-a: #F6F0F1; --post-soft: #F6F0F1; --post-ink: var(--text); --post-on: var(--text); }
 .post-theme-plain .post-band { border-bottom: 1px solid var(--border); }

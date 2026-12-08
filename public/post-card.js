@@ -30,10 +30,12 @@ const POST_THEMES = ['rose', 'orange', 'gold', 'green', 'teal', 'blue', 'purple'
 
 const POST_HEX = /^#[0-9a-f]{6}$/i;
 
-// The colour a post is drawn in. Only club posts are coloured: their own
-// pick (one of the colours, or 'custom' with its own #rrggbb), else their
-// kind's. Student Council posts are plain, in the site's own look.
+// The colour a post is drawn in. Community service events are always the
+// school's red. Club posts are coloured: their own pick (one of the colours,
+// or 'custom' with its own #rrggbb), else their kind's. Student Council posts
+// are plain, in the site's own look.
 function postTheme(post) {
+  if (post.kind === 'outreach') return 'school';
   if (!post.host || post.host.type !== 'club') return 'plain';
   if (post.theme === 'custom' && POST_HEX.test(post.themeColor || '')) return 'custom';
   if (POST_THEMES.includes(post.theme)) return post.theme;

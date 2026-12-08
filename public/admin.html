@@ -150,6 +150,7 @@
           <div class="quick-actions">
             <button type="button" class="btn ghost" data-go="students" data-open="create-form">Add account</button>
             <button type="button" class="btn ghost" data-go="events" data-open="calendar-event-form">Add event</button>
+            <button type="button" class="btn ghost" data-go="archive" data-open="announcement-form">Post announcement</button>
             <button type="button" class="btn ghost" data-go="archive">Post this week's slide</button>
           </div>
 
@@ -341,6 +342,47 @@
       </section>
 
       <section class="admin-page-section" data-section="archive" hidden>
+      <section class="panel">
+        <h2>Student Council posts</h2>
+        <p class="panel-hint">The Student Council's own posts. Students see them under "Latest posts" on the Announcements page and the home page, together with club posts and community service events, newest first. Pinned posts stay at the top. Club posts are on the Club posts page.</p>
+
+        <form id="announcement-form" class="archive-form">
+          <div class="form-field">
+            <label class="field-label" for="announcement-title">Title</label>
+            <input class="field-input" type="text" id="announcement-title" maxlength="120" placeholder="e.g. Spirit Week starts Monday!" required />
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="announcement-body">Message</label>
+            <textarea class="field-input" id="announcement-body" rows="6" maxlength="3000" placeholder="What do students need to know?" required></textarea>
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="announcement-image">Picture (optional)</label>
+            <input class="field-input" type="file" id="announcement-image" accept="image/png,image/jpeg,image/webp,image/gif" />
+            <label class="radio-option" id="announcement-remove-image-row" hidden><input type="checkbox" id="announcement-remove-image" /> Remove current picture</label>
+          </div>
+          <div class="form-row">
+            <div class="form-field">
+              <label class="field-label" for="announcement-link-url">Link (optional)</label>
+              <input class="field-input" type="text" id="announcement-link-url" placeholder="https://... e.g. a sign-up form" />
+            </div>
+            <div class="form-field">
+              <label class="field-label" for="announcement-link-label">Button text</label>
+              <input class="field-input" type="text" id="announcement-link-label" maxlength="40" placeholder="e.g. Sign up" />
+            </div>
+          </div>
+          <label class="radio-option"><input type="checkbox" id="announcement-pinned" /> Pin to the top</label>
+          <p class="field-error" id="announcement-error" hidden></p>
+          <div class="form-actions">
+            <button type="submit" class="btn primary" id="announcement-submit">Post announcement</button>
+            <button type="button" class="btn ghost" id="announcement-cancel-edit" hidden>Cancel edit</button>
+          </div>
+        </form>
+
+        <div class="simple-list" id="announcement-list">
+          <p class="empty-hint" id="announcement-empty-hint">No announcements posted yet.</p>
+        </div>
+      </section>
+
       <section class="panel">
         <h2>This Week's Slide</h2>
         <p class="panel-hint">The Canva slide currently shown at the top of the student Announcements page.</p>

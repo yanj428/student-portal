@@ -12,6 +12,8 @@ const POST_KINDS = {
   reminder: { label: 'Reminder', icon: '⏰', theme: 'gold' },
   event: { label: 'Event', icon: '🎉', theme: 'purple' },
   custom: { label: 'Custom', icon: '✨', theme: 'green' },
+  // Not a post kind anyone picks: community service events shown as posts.
+  outreach: { label: 'Community service', icon: '🤝', theme: 'green' },
 };
 
 // The icons a "custom" post may use (the server checks the same list).
@@ -79,7 +81,44 @@ function postInitials(name) {
   return String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 }
 
-// `post` is what /api/announcements returns. Options:
+// A community service event (/api/cs-events) as a post, so the outreach
+// events StuCo and the clubs put up show in "Latest posts" too.
+function outreachAsPost(event) {
+  return {
+    id: `cs-${event.id}`,
+    kind: 'outreach',
+    title: event.title,
+    body: event.description,
+    imageUrl: event.images.length ? event.images[0].url : '',
+    eventDay: event.eventDay,
+    eventTime: event.eventTime,
+    location: event.location,
+    linkUrl: '/community-service#events',
+    linkLabel: event.closedReason ? 'See details' : 'Sign up',
+    sameTab: true,
+    pinned: false,
+    host: event.host === 'club'
+      ? { type: 'club', clubId: event.clubId, name: event.club, logoUrl: event.clubLogoUrl }
+      : { type: 'stuco', name: 'Student Council', logoUrl: '/assets/kpis-logo.png' },
+    createdAt: event.createdAt,
+  };
+}
+
+// Where a post came from, for the filter buttons.
+function postSource(post) {
+  return post.kind === 'outreach' ? 'outreach' : post.host.type;
+}
+
+// "Latest posts": Student Council announcements, club posts and community
+// service events, pinned first, then newest first. Null if it could not load.
+async function loadLatestPosts() {
+  const [news, events] = await Promise.all([fetchJson('/api/announcements'), fetchJson('/api/cs-events')]);
+  if (!news && !events) return null;
+  const posts = [...(news ? news.announcements : []), ...(events ? events.events.map(outreachAsPost) : [])];
+  return posts.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || String(b.createdAt).localeCompare(String(a.createdAt)));
+}
+
+// `post` is what /api/announcements returns (or outreachAsPost makes). Options:
 //   id: the element id (for #post- links); actions: extra HTML at the bottom
 //   (My Club's Edit / Delete); imageUrl: a picture to show instead (a preview
 //   of one not uploaded yet).
@@ -103,7 +142,7 @@ function postCardHtml(post, { id = '', actions = '', imageUrl } = {}) {
         ${logo}
         <span class="post-host">
           <strong>${escapeHtml(host.name)}</strong>
-          <small>${host.type === 'club' ? 'Club post' : 'Official post'}${post.pinned ? ' · 📌 Pinned' : ''}</small>
+          <small>${post.kind === 'outreach' ? 'Outreach event' : host.type === 'club' ? 'Club post' : 'Official post'}${post.pinned ? ' · 📌 Pinned' : ''}</small>
         </span>
         <span class="post-kind"><span aria-hidden="true">${kind.icon}</span>${escapeHtml(kind.label)}</span>
       </header>
@@ -112,7 +151,7 @@ function postCardHtml(post, { id = '', actions = '', imageUrl } = {}) {
         <h3>${escapeHtml(post.title || 'Your title')}</h3>
         <p class="post-body">${escapeHtml(post.body || 'Your message will show here.')}</p>
         ${details ? `<div class="post-chips">${details}</div>` : ''}
-        ${post.linkUrl ? `<a class="post-button" href="${escapeHtml(post.linkUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(post.linkLabel || 'Open link')} <span aria-hidden="true">&rarr;</span></a>` : ''}
+        ${post.linkUrl ? `<a class="post-button" href="${escapeHtml(post.linkUrl)}"${post.sameTab ? '' : ' target="_blank" rel="noopener noreferrer"'}>${escapeHtml(post.linkLabel || 'Open link')} <span aria-hidden="true">&rarr;</span></a>` : ''}
         <p class="post-footer">Posted ${escapeHtml(posted)}${by}</p>
         ${actions}
       </div>

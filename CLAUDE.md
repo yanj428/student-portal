@@ -150,8 +150,11 @@ custom colour is applied from JS as CSS variables, since inline style
 attributes are blocked by the CSP). Students see posts on Announcements, the
 home page's plain "Latest posts" section (`news` widget) and in each club's
 box on the Clubs page. Admins see every club post on the admin "Club posts" page
-(`public/admin/clubPosts.js`) and can remove one. The admin announcement
-endpoints (Student Council's own posts) exist but have no admin form yet.
+(`public/admin/clubPosts.js`) and can remove one. StuCo's own posts are made on
+the admin Announcements page (`public/admin/announcements.js`, "Student
+Council posts"). "Latest posts" mixes StuCo posts, club posts and upcoming
+community service events (shown as posts by `outreachAsPost`), all through
+`loadLatestPosts()` in `public/post-card.js`.
 
 ## Security patterns already in place — don't relax without a reason
 

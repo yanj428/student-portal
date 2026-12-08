@@ -109,7 +109,7 @@
 
 /* Posts from the Student Council and the clubs (cards: post-card.css) */
 .news-section { margin-top: 26px; }
-.news-section[hidden], .news-filters[hidden], #news-empty[hidden] { display: none; }
+.news-section[hidden], .news-filters[hidden], .news-filters button[hidden], #news-empty[hidden] { display: none; }
 .news-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
 .news-head .archive-heading { margin: 0; }
 .news-filters { display: flex; gap: 6px; flex-wrap: wrap; }

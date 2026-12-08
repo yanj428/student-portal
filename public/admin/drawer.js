@@ -16,6 +16,7 @@ const DRAWERS = [
   { form: 'cs-resource-form', add: 'Add resource', title: 'Community service resource' },
   { form: 'council-form', add: 'Add member', title: 'Council member' },
   { form: 'quicklink-form', add: 'Add link', title: 'Quick link' },
+  { form: 'announcement-form', add: 'Post announcement', title: 'Student Council post' },
 ];
 
 const backdrop = document.createElement('div');

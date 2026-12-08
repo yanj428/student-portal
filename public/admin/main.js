@@ -17,6 +17,7 @@ import { loadLunchCurrent } from './lunch.js';
 import { loadCalendarImage } from './calendarImage.js';
 import { loadSecurity } from './security.js';
 import { loadBackupStatus } from './backupStatus.js';
+import { loadAnnouncements } from './announcements.js';
 
 initNav();
 initDrawers();
@@ -39,6 +40,7 @@ initAuth((session) => {
     loadLunchCurrent,
     loadCalendarImage,
     loadBackupStatus,
+    loadAnnouncements,
   ].forEach((load) => load());
 
   // The Security tab (locked accounts, admin management, audit log) is

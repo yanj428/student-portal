@@ -71,6 +71,7 @@ function themeValue() {
 
 function renderPickers() {
   mc.kinds.innerHTML = Object.entries(POST_KINDS)
+    .filter(([key]) => key !== 'outreach') // events go in the Community service events tab
     .map(([key, k], i) => `
       <label class="mc-kind post-theme-${k.theme}">
         <input type="radio" name="mc-kind" value="${key}"${i === 0 ? ' checked' : ''} />

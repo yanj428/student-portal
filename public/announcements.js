@@ -42,15 +42,16 @@ async function loadSlideArchive() {
   );
 }
 
-// Posts from the Student Council and the clubs, as cards (post-card.js),
-// with All / Student Council / Clubs filter buttons.
+// Posts from the Student Council and the clubs, and community service events,
+// as cards (post-card.js), with All / Student Council / Clubs / Community
+// service filter buttons.
 let newsPosts = [];
 let newsFilter = 'all';
 
 function renderNews() {
   const list = document.getElementById('news-list');
   const empty = document.getElementById('news-empty');
-  const shown = newsPosts.filter((a) => newsFilter === 'all' || a.host.type === newsFilter);
+  const shown = newsPosts.filter((a) => newsFilter === 'all' || postSource(a) === newsFilter);
   list.innerHTML = shown.map((a) => postCardHtml(a, { id: `post-${a.id}` })).join('');
   empty.hidden = shown.length > 0;
 }
@@ -64,12 +65,21 @@ document.getElementById('news-filters').addEventListener('click', (e) => {
 });
 
 async function loadNews() {
-  const data = await fetchJson('/api/announcements');
-  if (!data) return;
-  newsPosts = data.announcements;
+  const posts = await loadLatestPosts();
+  if (!posts) return;
+  newsPosts = posts;
   document.getElementById('news-section').hidden = newsPosts.length === 0;
-  // The filters only help when there are posts from both.
-  document.getElementById('news-filters').hidden = !(newsPosts.some((a) => a.host.type === 'club') && newsPosts.some((a) => a.host.type === 'stuco'));
+  // The filters only help when posts come from more than one place; each
+  // button shows only when there is something to show.
+  const sources = new Set(newsPosts.map(postSource));
+  document.querySelectorAll('#news-filters [data-filter]').forEach((b) => {
+    b.hidden = b.dataset.filter !== 'all' && !sources.has(b.dataset.filter);
+  });
+  if (newsFilter !== 'all' && !sources.has(newsFilter)) {
+    newsFilter = 'all';
+    document.querySelectorAll('#news-filters [data-filter]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filter === 'all')));
+  }
+  document.getElementById('news-filters').hidden = sources.size < 2;
   renderNews();
   // A home page link points at one post: bring it into view once.
   if (location.hash.startsWith('#post-') && !loadNews.scrolled) {

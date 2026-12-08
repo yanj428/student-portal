@@ -191,10 +191,10 @@ const snippet = (text, max = 70) => (text.length > max ? `${text.slice(0, max).r
 async function loadNews() {
   const list = document.getElementById('home-news-list');
   if (!list) return;
-  const data = await fetchJson('/api/announcements');
-  if (!data) return;
+  const all = await loadLatestPosts();
+  if (!all) return;
   const { count } = widgetSettings('news');
-  const posts = data.announcements.slice(0, count || 3);
+  const posts = all.slice(0, count || 3);
   list.innerHTML = posts.length
     ? posts.map((a) => {
         const kind = postKindOf(a);
@@ -210,7 +210,7 @@ async function loadNews() {
           </span>
         </a>`;
       }).join('')
-    : '<p class="home-empty">No posts right now. Club news, sales and meetings will show up here.</p>';
+    : '<p class="home-empty">No posts right now. Student Council news, club posts and community service events will show up here.</p>';
 }
 
 const HOME_LOADERS = {

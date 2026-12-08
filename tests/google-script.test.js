@@ -182,7 +182,11 @@ test('new work on the portal makes a new copy and a new sheet', async () => {
 test('old copies are thinned out: all for a week, one a day, then one a month', () => {
   const folder = drive.byName('Database backups (encrypted)')[0];
   const fake = (daysAgo, hour) => {
-    const item = { id: `old-${daysAgo}-${hour}`, kind: 'file', name: `portal-old-${daysAgo}-${hour}.kpisbak`, parent: folder.id, trashed: false, created: new Date(Date.now() - daysAgo * DAY + hour * 60 * 60 * 1000), blob: null };
+    // Morning hours of that day, so the copies of one day never spill into
+    // the next when the tests run late in the evening.
+    const created = new Date(Date.now() - daysAgo * DAY);
+    created.setHours(9 + hour, 0, 0, 0);
+    const item = { id: `old-${daysAgo}-${hour}`, kind: 'file', name: `portal-old-${daysAgo}-${hour}.kpisbak`, parent: folder.id, trashed: false, created, blob: null };
     drive.items.set(item.id, item);
     return item;
   };
